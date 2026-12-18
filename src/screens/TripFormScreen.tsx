@@ -162,6 +162,15 @@ export function TripFormScreen({ navigation, route }: Props) {
     });
   }, [title, date, navigation]);
 
+  const handleScanList = useCallback(() => {
+    const cleanedTitle = cleanName(title);
+    const validDate = isValidIsoDate(date) ? date : todayIso();
+    navigation.navigate('ScanList', {
+      initialDate: validDate,
+      ...(cleanedTitle.length > 0 ? { initialTitle: cleanedTitle } : {}),
+    });
+  }, [title, date, navigation]);
+
   const headerTitle = isDraft
     ? t('paste.editTripTitle')
     : isEdit
@@ -281,6 +290,15 @@ export function TripFormScreen({ navigation, route }: Props) {
                   testID="trip-paste-entry"
                 />
                 <Text style={styles.pasteHint}>{t('paste.entryHint')}</Text>
+                <Button
+                  label={t('scan.entry')}
+                  variant="secondary"
+                  icon="scan-outline"
+                  onPress={handleScanList}
+                  disabled={saving}
+                  testID="trip-scan-entry"
+                />
+                <Text style={styles.pasteHint}>{t('scan.entryHint')}</Text>
               </View>
             ) : null}
 

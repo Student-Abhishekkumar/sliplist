@@ -27,6 +27,11 @@ export interface DraftItem {
   sourceLine?: string;
 }
 
+export interface DraftScanPage {
+  id: string;
+  uri: string;
+}
+
 export interface DraftPerson {
   id: string;
   name: string;
@@ -45,6 +50,8 @@ export interface PasteDraft {
   people: DraftPerson[];
   /** Lines the parser could not turn into items; never silently dropped. */
   unassigned: UnassignedEntry[];
+  /** Original page images for a Scan-to-List draft, shown during review. */
+  scanPages?: DraftScanPage[];
   createdAt: string;
 }
 
@@ -54,6 +61,7 @@ export interface BuildPasteDraftInput {
   title: string;
   date: string;
   parsed: ParsedPasteList;
+  scanPages?: readonly DraftScanPage[];
 }
 
 /** Convert parser output into an editable, in-memory draft. */
@@ -80,6 +88,9 @@ export function buildPasteDraft(input: BuildPasteDraftInput): PasteDraft {
       })),
     })),
     unassigned: input.parsed.unassigned.map((entry) => ({ ...entry })),
+    ...(input.scanPages && input.scanPages.length > 0
+      ? { scanPages: input.scanPages.map((page) => ({ id: page.id, uri: page.uri })) }
+      : {}),
     createdAt: new Date().toISOString(),
   };
 }

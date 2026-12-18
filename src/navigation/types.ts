@@ -18,6 +18,8 @@ export type TripsStackParamList = {
     | { tripId: string; personId: string; itemId?: string; draftId?: undefined }
     | { draftId: string; personId: string; itemId?: string; tripId?: undefined };
   PasteList: { tripId?: string; initialTitle?: string; initialDate?: string } | undefined;
+  ScanList: { tripId?: string; initialTitle?: string; initialDate?: string } | undefined;
+  ScanReview: { scanId: string };
   ShoppingList: { tripId: string };
   ExtraCharges: { tripId: string };
   ExtraForm: { tripId: string; extraId?: string };

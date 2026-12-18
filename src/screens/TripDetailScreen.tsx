@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useRef } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Badge } from '../components/Badge';
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
@@ -271,6 +271,37 @@ export function TripDetailScreen({ navigation, route }: Props) {
                 </View>
               ) : null}
             </Card>
+
+            {draft.scanPages && draft.scanPages.length > 0 ? (
+              <Card style={styles.scanPagesCard}>
+                <View style={styles.scanPagesHeader}>
+                  <Ionicons name="images-outline" size={20} color={colors.accent} />
+                  <Text style={styles.scanPagesTitle}>{t('scan.sourceHeading')}</Text>
+                </View>
+                <Text style={styles.scanPagesHint}>{t('scan.sourcePagesHint')}</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.scanPagesRow}
+                >
+                  {draft.scanPages.map((page, index) => (
+                    <View key={page.id} style={styles.scanPage}>
+                      <Image
+                        source={{ uri: page.uri }}
+                        style={styles.scanPageImage}
+                        resizeMode="cover"
+                        accessibilityLabel={t('scan.pageImageLabel', {
+                          number: index + 1,
+                        })}
+                      />
+                      <Text style={styles.scanPageLabel}>
+                        {t('scan.pageLabel', { number: index + 1 })}
+                      </Text>
+                    </View>
+                  ))}
+                </ScrollView>
+              </Card>
+            ) : null}
 
             {draft.unassigned.length > 0 ? (
               <PasteUnassignedCard
@@ -553,6 +584,14 @@ export function TripDetailScreen({ navigation, route }: Props) {
           testID="trip-detail-paste"
         />
         <Button
+          label={t('scan.entry')}
+          variant="secondary"
+          icon="scan-outline"
+          onPress={() => navigation.navigate('ScanList', { tripId })}
+          disabled={busy}
+          testID="trip-detail-scan"
+        />
+        <Button
           label={t('tripDetail.shoppingMode')}
           icon="cart-outline"
           onPress={() => navigation.navigate('ShoppingList', { tripId })}
@@ -607,6 +646,43 @@ const styles = StyleSheet.create({
   },
   reviewWarning: {
     color: colors.warning,
+  },
+  scanPagesCard: {
+    gap: spacing.sm,
+  },
+  scanPagesHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  scanPagesTitle: {
+    ...textStyles.bodyStrong,
+    flex: 1,
+  },
+  scanPagesHint: {
+    ...textStyles.secondary,
+    color: colors.textSecondary,
+  },
+  scanPagesRow: {
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  scanPage: {
+    width: 92,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  scanPageImage: {
+    width: 92,
+    height: 120,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.backgroundElevated,
+  },
+  scanPageLabel: {
+    ...textStyles.caption,
+    color: colors.textSecondary,
   },
   sectionLabel: {
     ...textStyles.label,

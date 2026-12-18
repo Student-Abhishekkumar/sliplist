@@ -32,9 +32,15 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow SlipList to choose a shop logo from your photos.",
-          "cameraPermission": false,
+          "photosPermission": "Allow SlipList to choose a shop logo or list photos from your gallery.",
+          "cameraPermission": "Allow SlipList to photograph purchase lists to scan them.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-mlkit-ocr",
+        {
+          "iosEngine": "auto"
         }
       ]
     ]

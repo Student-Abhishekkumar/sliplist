@@ -10,6 +10,8 @@ import { ExtraChargesScreen } from '../screens/ExtraChargesScreen';
 import { ExtraFormScreen } from '../screens/ExtraFormScreen';
 import { ItemFormScreen } from '../screens/ItemFormScreen';
 import { PasteListScreen } from '../screens/PasteListScreen';
+import { ScanListScreen } from '../screens/ScanListScreen';
+import { ScanReviewScreen } from '../screens/ScanReviewScreen';
 import { PersonFormScreen } from '../screens/PersonFormScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { ShoppingListScreen } from '../screens/ShoppingListScreen';
@@ -38,6 +40,8 @@ function TripsNavigator() {
       <TripsStack.Screen name="History" component={HistoryScreen} />
       <TripsStack.Screen name="TripForm" component={TripFormScreen} />
       <TripsStack.Screen name="PasteList" component={PasteListScreen} />
+      <TripsStack.Screen name="ScanList" component={ScanListScreen} />
+      <TripsStack.Screen name="ScanReview" component={ScanReviewScreen} />
       <TripsStack.Screen name="TripDetail" component={TripDetailScreen} />
       <TripsStack.Screen name="PersonForm" component={PersonFormScreen} />
       <TripsStack.Screen name="ItemForm" component={ItemFormScreen} />

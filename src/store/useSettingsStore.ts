@@ -29,7 +29,7 @@ export interface SettingsState {
   appLockEnabled: boolean;
   lastBackupAt: string | null;
   slipProfile: SlipProfile;
-  /** Reserved for Scan-to-List (v2 step 5): allow OCR via the configured proxy. */
+  /** Reserved for an optional online OCR proxy in a future step. */
   onlineScanEnabled: boolean;
   scanProxyUrl: string;
 

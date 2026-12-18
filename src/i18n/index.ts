@@ -61,7 +61,9 @@ export function tCount(
     | 'paste.itemsCount'
     | 'paste.unassignedCount'
     | 'paste.unassignedLeftOut'
-    | 'paste.lowConfidenceReview',
+    | 'paste.lowConfidenceReview'
+    | 'scan.pageCount'
+    | 'scan.maxPages',
   count: number,
   params: Record<string, string | number> = {},
 ): string {

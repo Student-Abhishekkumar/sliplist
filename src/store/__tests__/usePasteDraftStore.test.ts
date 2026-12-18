@@ -294,3 +294,75 @@ describe('usePasteDraftStore — draft actions', () => {
     expect(getDraft()).toBe(before);
   });
 });
+
+describe('usePasteDraftStore - scanned draft pages', () => {
+  beforeEach(() => {
+    usePasteDraftStore.setState({ draft: null });
+  });
+
+  it('attaches original scan pages to a draft as copied entries', () => {
+    const scanPages = [
+      { id: 'scanpage_1', uri: 'file:///page-1.jpg' },
+      { id: 'scanpage_2', uri: 'file:///page-2.jpg' },
+    ];
+    const draft = buildPasteDraft({
+      title: 'Scanned list',
+      date: '2026-12-18',
+      parsed,
+      scanPages,
+    });
+
+    expect(draft.scanPages).toEqual(scanPages);
+    expect(draft.scanPages?.[0]).not.toBe(scanPages[0]);
+    scanPages[0] = { id: 'changed', uri: 'file:///changed.jpg' };
+    expect(draft.scanPages?.[0]).toEqual({
+      id: 'scanpage_1',
+      uri: 'file:///page-1.jpg',
+    });
+  });
+
+  it('omits scanPages when none are provided or the list is empty', () => {
+    const withoutPages = buildPasteDraft({
+      title: 'Pasted list',
+      date: '2026-12-18',
+      parsed,
+    });
+    expect(withoutPages).not.toHaveProperty('scanPages');
+
+    const emptyPages = buildPasteDraft({
+      title: 'Pasted list',
+      date: '2026-12-18',
+      parsed,
+      scanPages: [],
+    });
+    expect(emptyPages).not.toHaveProperty('scanPages');
+  });
+
+  it('keeps scan pages through draft edits and additions', () => {
+    const store = usePasteDraftStore.getState();
+    const draft = buildPasteDraft({
+      title: 'Scanned list',
+      date: '2026-12-18',
+      parsed,
+      scanPages: [{ id: 'scanpage_1', uri: 'file:///page-1.jpg' }],
+    });
+    store.setDraft(draft);
+
+    store.updateDraftTrip(draft.id, { title: 'Renamed', date: '2026-12-19' });
+    expect(getDraft().scanPages).toEqual([
+      { id: 'scanpage_1', uri: 'file:///page-1.jpg' },
+    ]);
+
+    store.addDraftPerson(draft.id, { name: 'Anu' });
+    const rahul = draft.people[0];
+    if (!rahul) throw new Error('Expected Rahul');
+    store.addDraftItem(draft.id, rahul.id, {
+      name: 'Sugar',
+      qtyMilli: 500,
+      unit: 'g',
+    });
+    expect(getDraft().scanPages).toEqual([
+      { id: 'scanpage_1', uri: 'file:///page-1.jpg' },
+    ]);
+  });
+});
