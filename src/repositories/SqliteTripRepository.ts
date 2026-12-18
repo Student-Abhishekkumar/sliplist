@@ -1,11 +1,16 @@
 import type * as SQLite from 'expo-sqlite';
 import { getDatabase } from '../db/database';
 import {
+  isPaymentMode,
   isRoundOffMode,
   isTripStatus,
   type Item,
+  type PaymentMode,
   type Person,
   type RoundOffMode,
+  type Slip,
+  type SlipCounter,
+  type SlipHideFlags,
   type Trip,
   type TripExtra,
   type TripStatus,
@@ -15,6 +20,7 @@ import { createId } from '../utils/id';
 import { MAX_PRICE_PAISE } from '../utils/money';
 import { normalizePhone, isValidPhone } from '../utils/phone';
 import { isUnit, type Unit } from '../utils/quantity';
+import { formatSlipNo, normalizeHideFlags, normalizeSlipPrefix } from '../utils/slipProfile';
 import { cleanName, normalizeName } from '../utils/text';
 import type {
   CreateExtraInput,
@@ -23,16 +29,19 @@ import type {
   CreateTripInput,
   CreateTripWithPeopleInput,
   DraftPersonInput,
+  EnsureSlipInput,
   PersonWithItems,
   ShoppingData,
   ShoppingItem,
   ShoppingParticipant,
+  SlipDefaultsInput,
   TripDetail,
   TripRepository,
   TripSummary,
   UpdateExtraInput,
   UpdateItemInput,
   UpdatePersonInput,
+  UpdateSlipInput,
   UpdateTripInput,
 } from './types';
 
@@ -89,6 +98,34 @@ interface ExtraRow {
   amount_paise: number;
   sort_order: number;
   created_at: string;
+}
+
+interface SlipRow {
+  id: string;
+  trip_id: string;
+  slip_no: string;
+  date_time: string;
+  trip_title: string;
+  shop_name: string;
+  shop_address: string;
+  shop_phone: string;
+  buyer_name: string;
+  buyer_phone: string;
+  payment_mode: string;
+  gstin: string;
+  gstin_visible: number;
+  note: string;
+  logo_uri: string | null;
+  hide_flags: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface SlipCounterRow {
+  id: number;
+  prefix: string;
+  next_number: number;
+  updated_at: string;
 }
 
 interface TripSummaryRow extends TripRow {
@@ -176,6 +213,101 @@ function mapExtra(row: ExtraRow): TripExtra {
     amountPaise: row.amount_paise,
     sortOrder: row.sort_order,
     createdAt: row.created_at,
+  };
+}
+
+function parseStoredHideFlags(raw: string): SlipHideFlags {
+  try {
+    return normalizeHideFlags(JSON.parse(raw));
+  } catch {
+    return normalizeHideFlags(null);
+  }
+}
+
+function toPaymentMode(value: string): PaymentMode {
+  return isPaymentMode(value) ? value : 'cash';
+}
+
+function mapSlip(row: SlipRow): Slip {
+  return {
+    id: row.id,
+    tripId: row.trip_id,
+    slipNo: row.slip_no,
+    dateTime: row.date_time,
+    tripTitle: row.trip_title,
+    shopName: row.shop_name,
+    shopAddress: row.shop_address,
+    shopPhone: row.shop_phone,
+    buyerName: row.buyer_name,
+    buyerPhone: row.buyer_phone,
+    paymentMode: toPaymentMode(row.payment_mode),
+    gstin: row.gstin,
+    gstinVisible: row.gstin_visible === 1,
+    note: row.note,
+    logoUri: row.logo_uri,
+    hideFlags: parseStoredHideFlags(row.hide_flags),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function cleanSlipText(value: string, maxLength: number): string {
+  return value.trim().slice(0, maxLength);
+}
+
+function cleanSlipGstin(value: string): string {
+  return cleanSlipText(value, 20).toUpperCase();
+}
+
+function cleanSlipLogoUri(value: string | null): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? null : trimmed.slice(0, 1024);
+}
+
+function validateSlipTitle(value: string): string {
+  const cleaned = cleanName(value);
+  if (cleaned.length === 0) throw new Error('Enter a title for this slip.');
+  if (cleaned.length > 80) throw new Error('Titles must be 80 characters or fewer.');
+  return cleaned;
+}
+
+function validateSlipDateTime(value: string): string {
+  const time = Date.parse(value);
+  if (Number.isNaN(time)) throw new Error('Pick a valid date and time.');
+  return new Date(time).toISOString();
+}
+
+function validatePaymentMode(value: string): PaymentMode {
+  if (!isPaymentMode(value)) throw new Error('Choose a valid payment mode.');
+  return value;
+}
+
+function sanitizeSlipDefaults(defaults: SlipDefaultsInput): {
+  shopName: string;
+  shopAddress: string;
+  shopPhone: string;
+  buyerName: string;
+  buyerPhone: string;
+  paymentMode: PaymentMode;
+  gstin: string;
+  gstinVisible: boolean;
+  note: string;
+  logoUri: string | null;
+  hideFlags: SlipHideFlags;
+} {
+  return {
+    shopName: cleanSlipText(defaults?.shopName ?? '', 120),
+    shopAddress: cleanSlipText(defaults?.shopAddress ?? '', 240),
+    shopPhone: cleanSlipText(defaults?.shopPhone ?? '', 40),
+    buyerName: cleanSlipText(defaults?.buyerName ?? '', 120),
+    buyerPhone: cleanSlipText(defaults?.buyerPhone ?? '', 40),
+    paymentMode: isPaymentMode(defaults?.paymentMode ?? '') ? defaults.paymentMode : 'cash',
+    gstin: cleanSlipGstin(defaults?.gstin ?? ''),
+    gstinVisible: defaults?.gstinVisible === true,
+    note: cleanSlipText(defaults?.note ?? '', 300),
+    logoUri: cleanSlipLogoUri(defaults?.logoUri ?? null),
+    hideFlags: normalizeHideFlags(defaults?.hideFlags),
   };
 }
 
@@ -1228,5 +1360,201 @@ export class SqliteTripRepository implements TripRepository {
       await txn.runAsync('DELETE FROM trip_extras WHERE id = ?', extraId);
       await recalcTripExtras(txn, current.trip_id, new Date().toISOString());
     });
+  }
+
+  async getSlip(tripId: string): Promise<Slip | null> {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<SlipRow>('SELECT * FROM slips WHERE trip_id = ?', tripId);
+    return row ? mapSlip(row) : null;
+  }
+
+  async ensureSlip(tripId: string, input: EnsureSlipInput): Promise<Slip> {
+    const db = await getDatabase();
+    let created!: Slip;
+
+    await db.withExclusiveTransactionAsync(async (txn) => {
+      const trip = await txn.getFirstAsync<TripRow>('SELECT * FROM trips WHERE id = ?', tripId);
+      if (!trip) throw new Error('That trip could not be found.');
+
+      const existing = await txn.getFirstAsync<SlipRow>(
+        'SELECT * FROM slips WHERE trip_id = ?',
+        tripId,
+      );
+      if (existing) {
+        created = mapSlip(existing);
+        return;
+      }
+
+      const counter = await txn.getFirstAsync<SlipCounterRow>(
+        'SELECT * FROM slip_counters WHERE id = 1',
+      );
+      const nextNumber =
+        counter && Number.isSafeInteger(counter.next_number) && counter.next_number >= 1
+          ? counter.next_number
+          : 1;
+      const prefix = normalizeSlipPrefix(
+        input.prefix.trim().length > 0 ? input.prefix : (counter?.prefix ?? ''),
+      );
+      const now = validateSlipDateTime(input.now ?? new Date().toISOString());
+      const defaults = sanitizeSlipDefaults(input.defaults);
+      const row: SlipRow = {
+        id: createId('slip'),
+        trip_id: tripId,
+        slip_no: formatSlipNo(prefix, nextNumber),
+        date_time: now,
+        trip_title: trip.title,
+        shop_name: defaults.shopName,
+        shop_address: defaults.shopAddress,
+        shop_phone: defaults.shopPhone,
+        buyer_name: defaults.buyerName,
+        buyer_phone: defaults.buyerPhone,
+        payment_mode: defaults.paymentMode,
+        gstin: defaults.gstin,
+        gstin_visible: defaults.gstinVisible ? 1 : 0,
+        note: defaults.note,
+        logo_uri: defaults.logoUri,
+        hide_flags: JSON.stringify(defaults.hideFlags),
+        created_at: now,
+        updated_at: now,
+      };
+
+      await txn.runAsync(
+        `INSERT INTO slip_counters (id, prefix, next_number, updated_at)
+         VALUES (1, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           prefix = excluded.prefix,
+           next_number = excluded.next_number,
+           updated_at = excluded.updated_at`,
+        prefix,
+        nextNumber + 1,
+        now,
+      );
+      await txn.runAsync(
+        `INSERT INTO slips
+          (id, trip_id, slip_no, date_time, trip_title, shop_name, shop_address, shop_phone,
+           buyer_name, buyer_phone, payment_mode, gstin, gstin_visible, note, logo_uri,
+           hide_flags, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        row.id,
+        row.trip_id,
+        row.slip_no,
+        row.date_time,
+        row.trip_title,
+        row.shop_name,
+        row.shop_address,
+        row.shop_phone,
+        row.buyer_name,
+        row.buyer_phone,
+        row.payment_mode,
+        row.gstin,
+        row.gstin_visible,
+        row.note,
+        row.logo_uri,
+        row.hide_flags,
+        row.created_at,
+        row.updated_at,
+      );
+      created = mapSlip(row);
+    });
+
+    return created;
+  }
+
+  async updateSlip(tripId: string, input: UpdateSlipInput): Promise<Slip> {
+    const db = await getDatabase();
+    const current = await db.getFirstAsync<SlipRow>(
+      'SELECT * FROM slips WHERE trip_id = ?',
+      tripId,
+    );
+    if (!current) throw new Error('That slip could not be found.');
+
+    const nextRow: SlipRow = {
+      ...current,
+      trip_title:
+        input.tripTitle === undefined ? current.trip_title : validateSlipTitle(input.tripTitle),
+      date_time:
+        input.dateTime === undefined ? current.date_time : validateSlipDateTime(input.dateTime),
+      shop_name:
+        input.shopName === undefined ? current.shop_name : cleanSlipText(input.shopName, 120),
+      shop_address:
+        input.shopAddress === undefined
+          ? current.shop_address
+          : cleanSlipText(input.shopAddress, 240),
+      shop_phone:
+        input.shopPhone === undefined ? current.shop_phone : cleanSlipText(input.shopPhone, 40),
+      buyer_name:
+        input.buyerName === undefined ? current.buyer_name : cleanSlipText(input.buyerName, 120),
+      buyer_phone:
+        input.buyerPhone === undefined ? current.buyer_phone : cleanSlipText(input.buyerPhone, 40),
+      payment_mode:
+        input.paymentMode === undefined
+          ? current.payment_mode
+          : validatePaymentMode(input.paymentMode),
+      gstin: input.gstin === undefined ? current.gstin : cleanSlipGstin(input.gstin),
+      gstin_visible:
+        input.gstinVisible === undefined ? current.gstin_visible : input.gstinVisible ? 1 : 0,
+      note: input.note === undefined ? current.note : cleanSlipText(input.note, 300),
+      logo_uri: input.logoUri === undefined ? current.logo_uri : cleanSlipLogoUri(input.logoUri),
+      hide_flags:
+        input.hideFlags === undefined
+          ? current.hide_flags
+          : JSON.stringify(normalizeHideFlags(input.hideFlags)),
+      updated_at: new Date().toISOString(),
+    };
+
+    await db.runAsync(
+      `UPDATE slips
+       SET date_time = ?, trip_title = ?, shop_name = ?, shop_address = ?, shop_phone = ?,
+           buyer_name = ?, buyer_phone = ?, payment_mode = ?, gstin = ?, gstin_visible = ?,
+           note = ?, logo_uri = ?, hide_flags = ?, updated_at = ?
+       WHERE trip_id = ?`,
+      nextRow.date_time,
+      nextRow.trip_title,
+      nextRow.shop_name,
+      nextRow.shop_address,
+      nextRow.shop_phone,
+      nextRow.buyer_name,
+      nextRow.buyer_phone,
+      nextRow.payment_mode,
+      nextRow.gstin,
+      nextRow.gstin_visible,
+      nextRow.note,
+      nextRow.logo_uri,
+      nextRow.hide_flags,
+      nextRow.updated_at,
+      tripId,
+    );
+
+    return mapSlip(nextRow);
+  }
+
+  async getSlipCounter(): Promise<SlipCounter | null> {
+    const db = await getDatabase();
+    const row = await db.getFirstAsync<SlipCounterRow>(
+      'SELECT * FROM slip_counters WHERE id = 1',
+    );
+    if (!row) return null;
+    return {
+      prefix: normalizeSlipPrefix(row.prefix),
+      nextNumber:
+        Number.isSafeInteger(row.next_number) && row.next_number >= 1 ? row.next_number : 1,
+    };
+  }
+
+  async resetSlipCounter(prefix: string): Promise<SlipCounter> {
+    const db = await getDatabase();
+    const normalized = normalizeSlipPrefix(prefix);
+    const now = new Date().toISOString();
+    await db.runAsync(
+      `INSERT INTO slip_counters (id, prefix, next_number, updated_at)
+       VALUES (1, ?, 1, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         prefix = excluded.prefix,
+         next_number = 1,
+         updated_at = excluded.updated_at`,
+      normalized,
+      now,
+    );
+    return { prefix: normalized, nextNumber: 1 };
   }
 }

@@ -734,3 +734,259 @@ describe('SqliteTripRepository — paste list batches and catalog', () => {
     expect(await mockDb.getAllAsync('SELECT * FROM purchase_groups')).toHaveLength(0);
   });
 });
+
+describe('SqliteTripRepository — slip header and numbering', () => {
+  const defaults = {
+    shopName: '  Sharma Store  ',
+    shopAddress: 'MG Road\nSindhoori Line',
+    shopPhone: ' 9876543210 ',
+    buyerName: ' Rahul ',
+    buyerPhone: ' 9123456780 ',
+    paymentMode: 'upi' as const,
+    gstin: '22aaaaa0000a1z5',
+    gstinVisible: true,
+    note: ' Goods once sold will not be taken back. ',
+    logoUri: ' file:///docs/slip-logos/logo.png ',
+    hideFlags: {
+      time: true,
+      shopAddress: false,
+      shopPhone: true,
+      buyer: false,
+      logo: false,
+      upiQr: true,
+      note: false,
+      paymentMode: false,
+    },
+  };
+
+  it('applies the v3 migration tables without replacing the existing item catalog', async () => {
+    expect(MIGRATIONS[MIGRATIONS.length - 1]?.version).toBe(3);
+    const tables = await mockDb.getAllAsync<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('item_catalog', 'slips', 'slip_counters', 'item_catalog_aliases') ORDER BY name",
+    );
+    expect(tables.map((row) => row.name)).toEqual([
+      'item_catalog',
+      'item_catalog_aliases',
+      'slip_counters',
+      'slips',
+    ]);
+    await mockDb.runAsync(
+      'INSERT INTO item_catalog (id, name, last_price_paise, usage_count) VALUES (?, ?, ?, ?)',
+      'cat_1',
+      'Sugar',
+      5000,
+      1,
+    );
+    const rows = await mockDb.getAllAsync<{ name: string }>('SELECT name FROM item_catalog');
+    expect(rows.map((row) => row.name)).toEqual(['Sugar']);
+  });
+
+  it('creates a slip on first ensure with defaults, next number, and counter advance', async () => {
+    const { trip } = await seedTrip();
+    expect(await repo.getSlip(trip.id)).toBeNull();
+    expect(await repo.getSlipCounter()).toBeNull();
+
+    const slip = await repo.ensureSlip(trip.id, {
+      prefix: 'sl',
+      defaults,
+      now: '2026-12-18T09:05:00.000Z',
+    });
+    expect(slip).toMatchObject({
+      tripId: trip.id,
+      slipNo: 'SL-0001',
+      dateTime: '2026-12-18T09:05:00.000Z',
+      tripTitle: trip.title,
+      shopName: 'Sharma Store',
+      shopAddress: 'MG Road\nSindhoori Line',
+      shopPhone: '9876543210',
+      buyerName: 'Rahul',
+      buyerPhone: '9123456780',
+      paymentMode: 'upi',
+      gstin: '22AAAAA0000A1Z5',
+      gstinVisible: true,
+      note: 'Goods once sold will not be taken back.',
+      logoUri: 'file:///docs/slip-logos/logo.png',
+      hideFlags: defaults.hideFlags,
+    });
+    expect(await repo.getSlipCounter()).toEqual({ prefix: 'SL', nextNumber: 2 });
+
+    const again = await repo.ensureSlip(trip.id, {
+      prefix: 'OTHER',
+      defaults: { ...defaults, shopName: 'Changed' },
+      now: '2026-12-19T10:00:00.000Z',
+    });
+    expect(again.id).toBe(slip.id);
+    expect(again.slipNo).toBe('SL-0001');
+    expect(again.shopName).toBe('Sharma Store');
+    expect(await repo.getSlipCounter()).toEqual({ prefix: 'SL', nextNumber: 2 });
+    expect(await repo.getSlip(trip.id)).toEqual(slip);
+  });
+
+  it('sanitizes malformed defaults when creating a slip', async () => {
+    const { trip } = await seedTrip();
+    const slip = await repo.ensureSlip(trip.id, {
+      prefix: '  !!  ',
+      defaults: {
+        ...defaults,
+        shopName: 'x'.repeat(150),
+        paymentMode: 'bitcoin' as never,
+        logoUri: '   ',
+        gstinVisible: false,
+        hideFlags: { time: 'yes', unknown: true } as never,
+      },
+      now: 'not-a-date',
+    }).catch((error: Error) => error);
+    expect(slip).toBeInstanceOf(Error);
+    expect((slip as Error).message).toBe('Pick a valid date and time.');
+
+    const created = await repo.ensureSlip(trip.id, {
+      prefix: '  !!  ',
+      defaults: {
+        ...defaults,
+        shopName: 'x'.repeat(150),
+        paymentMode: 'bitcoin' as never,
+        logoUri: '   ',
+        gstinVisible: false,
+        hideFlags: { time: 'yes', unknown: true } as never,
+      },
+      now: '2026-12-18T09:05:00.000Z',
+    });
+    expect(created.slipNo).toBe('SL-0001');
+    expect(created.shopName).toHaveLength(120);
+    expect(created.paymentMode).toBe('cash');
+    expect(created.logoUri).toBeNull();
+    expect(created.gstinVisible).toBe(false);
+    expect(created.hideFlags).toEqual({
+      time: false,
+      shopAddress: false,
+      shopPhone: false,
+      buyer: false,
+      logo: false,
+      upiQr: false,
+      note: false,
+      paymentMode: false,
+    });
+  });
+
+  it('allocates increasing numbers, applies prefix changes, and resets without touching existing slips', async () => {
+    const first = await repo.createTrip({ title: 'First', date: '2026-12-18' });
+    const second = await repo.createTrip({ title: 'Second', date: '2026-12-18' });
+    const third = await repo.createTrip({ title: 'Third', date: '2026-12-18' });
+
+    const slip1 = await repo.ensureSlip(first.id, {
+      prefix: 'SL',
+      defaults,
+      now: '2026-12-18T09:05:00.000Z',
+    });
+    const slip2 = await repo.ensureSlip(second.id, {
+      prefix: 'inv',
+      defaults,
+      now: '2026-12-18T09:06:00.000Z',
+    });
+    expect(slip1.slipNo).toBe('SL-0001');
+    expect(slip2.slipNo).toBe('INV-0002');
+    expect(await repo.getSlipCounter()).toEqual({ prefix: 'INV', nextNumber: 3 });
+
+    expect(await repo.resetSlipCounter('bill')).toEqual({ prefix: 'BILL', nextNumber: 1 });
+    expect(await repo.getSlipCounter()).toEqual({ prefix: 'BILL', nextNumber: 1 });
+
+    const slip3 = await repo.ensureSlip(third.id, {
+      prefix: 'bill',
+      defaults,
+      now: '2026-12-18T09:07:00.000Z',
+    });
+    expect(slip3.slipNo).toBe('BILL-0001');
+    expect(await repo.getSlipCounter()).toEqual({ prefix: 'BILL', nextNumber: 2 });
+    expect((await repo.getSlip(first.id))?.slipNo).toBe('SL-0001');
+    expect((await repo.getSlip(second.id))?.slipNo).toBe('INV-0002');
+
+    // An empty prefix falls back to the counter's prefix.
+    const fourth = await repo.createTrip({ title: 'Fourth', date: '2026-12-18' });
+    const slip4 = await repo.ensureSlip(fourth.id, {
+      prefix: '   ',
+      defaults,
+      now: '2026-12-18T09:08:00.000Z',
+    });
+    expect(slip4.slipNo).toBe('BILL-0002');
+  });
+
+  it('updates per-trip overrides and validates slip input', async () => {
+    const { trip } = await seedTrip();
+    await repo.ensureSlip(trip.id, {
+      prefix: 'SL',
+      defaults,
+      now: '2026-12-18T09:05:00.000Z',
+    });
+
+    const updated = await repo.updateSlip(trip.id, {
+      tripTitle: '  Diwali shopping  ',
+      dateTime: '2026-12-19T18:30:00.000+05:30',
+      shopName: 'New Shop',
+      buyerPhone: '9000000000',
+      paymentMode: 'card',
+      gstin: '22zzzzz9999z1z9',
+      gstinVisible: false,
+      note: 'Thanks!',
+      logoUri: '',
+      hideFlags: { time: false, upiQr: true, shopPhone: 'no' } as never,
+    });
+    expect(updated).toMatchObject({
+      slipNo: 'SL-0001',
+      tripTitle: 'Diwali shopping',
+      dateTime: '2026-12-19T13:00:00.000Z',
+      shopName: 'New Shop',
+      buyerPhone: '9000000000',
+      paymentMode: 'card',
+      gstin: '22ZZZZZ9999Z1Z9',
+      gstinVisible: false,
+      note: 'Thanks!',
+      logoUri: null,
+    });
+    expect(updated.hideFlags).toEqual({
+      time: false,
+      shopAddress: false,
+      shopPhone: false,
+      buyer: false,
+      logo: false,
+      upiQr: true,
+      note: false,
+      paymentMode: false,
+    });
+    expect(updated.shopAddress).toBe(defaults.shopAddress);
+
+    const noteOnly = await repo.updateSlip(trip.id, { note: 'Changed only' });
+    expect(noteOnly.shopName).toBe('New Shop');
+    expect(noteOnly.note).toBe('Changed only');
+
+    await expect(repo.updateSlip(trip.id, { tripTitle: '   ' })).rejects.toThrow(
+      'Enter a title for this slip.',
+    );
+    await expect(repo.updateSlip(trip.id, { dateTime: 'nope' })).rejects.toThrow(
+      'Pick a valid date and time.',
+    );
+    await expect(repo.updateSlip(trip.id, { paymentMode: 'crypto' as never })).rejects.toThrow(
+      'Choose a valid payment mode.',
+    );
+    await expect(repo.updateSlip('missing', { note: 'x' })).rejects.toThrow(
+      'That slip could not be found.',
+    );
+    await expect(
+      repo.ensureSlip('missing', { prefix: 'SL', defaults }),
+    ).rejects.toThrow('That trip could not be found.');
+  });
+
+  it('cascades slip deletion with its trip and keeps the counter', async () => {
+    const { trip } = await seedTrip();
+    await repo.ensureSlip(trip.id, {
+      prefix: 'SL',
+      defaults,
+      now: '2026-12-18T09:05:00.000Z',
+    });
+    expect(await mockDb.getAllAsync('SELECT * FROM slips')).toHaveLength(1);
+
+    await repo.deleteTrip(trip.id);
+    expect(await repo.getSlip(trip.id)).toBeNull();
+    expect(await mockDb.getAllAsync('SELECT * FROM slips')).toHaveLength(0);
+    expect(await repo.getSlipCounter()).toEqual({ prefix: 'SL', nextNumber: 2 });
+  });
+});

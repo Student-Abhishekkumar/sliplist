@@ -14,6 +14,25 @@ export function isTripStatus(value: string): value is TripStatus {
   return (TRIP_STATUSES as readonly string[]).includes(value);
 }
 
+export type PaymentMode = 'cash' | 'upi' | 'card' | 'credit' | 'other';
+export const PAYMENT_MODES: readonly PaymentMode[] = ['cash', 'upi', 'card', 'credit', 'other'];
+
+export function isPaymentMode(value: string): value is PaymentMode {
+  return (PAYMENT_MODES as readonly string[]).includes(value);
+}
+
+/** Per-field receipt visibility controls. `true` means the field is hidden. */
+export interface SlipHideFlags {
+  time: boolean;
+  shopAddress: boolean;
+  shopPhone: boolean;
+  buyer: boolean;
+  logo: boolean;
+  upiQr: boolean;
+  note: boolean;
+  paymentMode: boolean;
+}
+
 export interface Trip {
   id: string;
   title: string;
@@ -89,4 +108,44 @@ export interface ItemCatalogEntry {
   name: string;
   lastPricePaise: number;
   usageCount: number;
+}
+
+/** One editable receipt header per trip, persisted in `slips`. */
+export interface Slip {
+  id: string;
+  tripId: string;
+  slipNo: string;
+  /** ISO timestamp shown on the receipt (can be edited per trip). */
+  dateTime: string;
+  tripTitle: string;
+  shopName: string;
+  shopAddress: string;
+  shopPhone: string;
+  buyerName: string;
+  buyerPhone: string;
+  paymentMode: PaymentMode;
+  gstin: string;
+  gstinVisible: boolean;
+  /** Footer note printed above "Thank you". */
+  note: string;
+  logoUri: string | null;
+  hideFlags: SlipHideFlags;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SlipCounter {
+  prefix: string;
+  nextNumber: number;
+}
+
+/** Reserved for Scan-to-List (v2 step 5): learned item-name corrections. */
+export interface ItemCatalogAlias {
+  id: string;
+  alias: string;
+  aliasKey: string;
+  canonicalName: string;
+  usageCount: number;
+  createdAt: string;
+  updatedAt: string;
 }

@@ -1,5 +1,7 @@
-import type { RoundOffMode } from '../db/models';
+import type { PaymentMode, RoundOffMode, Slip, SlipHideFlags } from '../db/models';
+import { formatDisplayDate, toIsoDate } from './date';
 import { formatQtyMilli } from './quantity';
+import { DEFAULT_SLIP_HIDE_FLAGS } from './slipProfile';
 import type { PersonSplit, TripSplitResult } from './split';
 
 /**
@@ -22,6 +24,32 @@ export interface SlipPersonTotal {
   totalPaise: number;
 }
 
+/** Per-trip editable header fields persisted in the `slips` table. */
+export interface SlipHeaderFields {
+  tripTitle: string;
+  /** ISO timestamp shown on the receipt. */
+  dateTime: string;
+  shopName: string;
+  shopAddress: string;
+  shopPhone: string;
+  buyerName: string;
+  buyerPhone: string;
+  paymentMode: PaymentMode;
+  gstin: string;
+  gstinVisible: boolean;
+  note: string;
+  logoUri: string | null;
+  hideFlags: SlipHideFlags;
+}
+
+/** Display-ready header for a specific slip (trip or one person). */
+export interface SlipHeaderData extends SlipHeaderFields {
+  slipNo: string;
+  billedToName: string;
+  billedToPhone: string;
+  upiId: string;
+}
+
 export interface SlipDocument {
   kind: 'trip' | 'person';
   tripTitle: string;
@@ -31,6 +59,8 @@ export interface SlipDocument {
   generatedAt: string;
   /** Present for person slips only. */
   personName?: string;
+  /** Receipt header: shop/buyer/slip no./date/time/toggles, all resolved. */
+  header: SlipHeaderData;
   items: SlipLine[];
   /** Itemised extra charge / discount lines (trip slips only). */
   extras: SlipLine[];
@@ -66,6 +96,7 @@ export interface BuildTripSlipInput {
   split: TripSplitResult;
   roundOffMode: RoundOffMode;
   generatedAt?: string;
+  header?: SlipHeaderData;
 }
 
 export interface BuildPersonSlipInput {
@@ -75,6 +106,118 @@ export interface BuildPersonSlipInput {
   roundOffMode: RoundOffMode;
   unpricedItemCount?: number;
   generatedAt?: string;
+  header?: SlipHeaderData;
+}
+
+export function toSlipHeaderFields(slip: Slip): SlipHeaderFields {
+  return {
+    tripTitle: slip.tripTitle,
+    dateTime: slip.dateTime,
+    shopName: slip.shopName,
+    shopAddress: slip.shopAddress,
+    shopPhone: slip.shopPhone,
+    buyerName: slip.buyerName,
+    buyerPhone: slip.buyerPhone,
+    paymentMode: slip.paymentMode,
+    gstin: slip.gstin,
+    gstinVisible: slip.gstinVisible,
+    note: slip.note,
+    logoUri: slip.logoUri,
+    hideFlags: { ...slip.hideFlags },
+  };
+}
+
+/**
+ * Resolve the receipt header for the current mode. Person slips automatically
+ * bill that person (name + phone); whole-trip slips use the buyer fields.
+ */
+export function buildSlipHeaderData(
+  fields: SlipHeaderFields,
+  options: {
+    slipNo?: string;
+    person?: { name: string; phone: string | null } | null;
+    upiId?: string | null;
+  } = {},
+): SlipHeaderData {
+  const person = options.person ?? null;
+  return {
+    ...fields,
+    hideFlags: { ...fields.hideFlags },
+    slipNo: options.slipNo ?? '',
+    billedToName: person ? person.name : fields.buyerName,
+    billedToPhone: person ? (person.phone ?? '') : fields.buyerPhone,
+    upiId: (options.upiId ?? '').trim(),
+  };
+}
+
+function defaultSlipHeader(
+  tripTitle: string,
+  tripDate: string,
+  generatedAt: string,
+  personName?: string,
+): SlipHeaderData {
+  const date = new Date(`${tripDate}T12:00:00`);
+  const dateTime = Number.isNaN(date.getTime()) ? generatedAt : date.toISOString();
+  return {
+    slipNo: '',
+    dateTime,
+    tripTitle,
+    shopName: '',
+    shopAddress: '',
+    shopPhone: '',
+    buyerName: '',
+    buyerPhone: '',
+    billedToName: personName ?? '',
+    billedToPhone: '',
+    paymentMode: 'cash',
+    gstin: '',
+    gstinVisible: false,
+    note: '',
+    logoUri: null,
+    upiId: '',
+    hideFlags: { ...DEFAULT_SLIP_HIDE_FLAGS },
+  };
+}
+
+/** "18 Dec 2026 · 09:05" (local time), or just the date when time is hidden. */
+export function formatReceiptDateTime(iso: string, hideTime: boolean): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const day = formatDisplayDate(toIsoDate(date));
+  if (hideTime) return day;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${day} · ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function formatUpiAmountPaise(paise: number): string {
+  const safe = Math.max(0, Math.round(paise));
+  const whole = Math.floor(safe / 100);
+  const fraction = String(safe % 100).padStart(2, '0');
+  return `${whole}.${fraction}`;
+}
+
+/**
+ * Build a standard UPI deep link for the payment QR. The amount is formatted
+ * from integer paise without floating point. Returns null without a UPI ID.
+ */
+export function buildUpiPaymentUri(
+  header: Pick<SlipHeaderData, 'upiId' | 'shopName' | 'slipNo' | 'tripTitle'>,
+  amountPaise: number,
+): string | null {
+  const upiId = header.upiId.trim();
+  if (!upiId) return null;
+  const payeeName = header.shopName.trim() || 'SlipList';
+  const params = [
+    `pa=${encodeURIComponent(upiId).replace(/%40/g, '@')}`,
+    `pn=${encodeURIComponent(payeeName)}`,
+  ];
+  if (Number.isSafeInteger(amountPaise) && amountPaise > 0) {
+    params.push(`am=${formatUpiAmountPaise(amountPaise)}`);
+  }
+  params.push('cu=INR');
+  const note = header.slipNo.trim() || header.tripTitle.trim() || 'SlipList';
+  params.push(`tn=${encodeURIComponent(note.slice(0, 50))}`);
+  return `upi://pay?${params.join('&')}`;
 }
 
 function formatQtyDetail(qtyMilli: number, unit?: string): string {
@@ -90,6 +233,7 @@ export function buildTripSlip({
   split,
   roundOffMode,
   generatedAt = new Date().toISOString(),
+  header,
 }: BuildTripSlipInput): SlipDocument {
   let unpricedItemCount = 0;
   const items: SlipLine[] = [];
@@ -116,6 +260,7 @@ export function buildTripSlip({
     tripTitle,
     tripDate,
     generatedAt,
+    header: header ?? defaultSlipHeader(tripTitle, tripDate, generatedAt),
     items,
     extras: extras.map((extra) => ({
       name: extra.label,
@@ -143,6 +288,7 @@ export function buildPersonSlip({
   roundOffMode,
   unpricedItemCount = 0,
   generatedAt = new Date().toISOString(),
+  header,
 }: BuildPersonSlipInput): SlipDocument {
   const items: SlipLine[] = person.lines
     .filter((line) => line.amountPaise !== 0)
@@ -158,6 +304,9 @@ export function buildPersonSlip({
     tripDate,
     generatedAt,
     personName: person.personName,
+    header:
+      header ??
+      defaultSlipHeader(tripTitle, tripDate, generatedAt, person.personName),
     items,
     extras: [],
     itemsSubtotalPaise: person.subtotalPaise,

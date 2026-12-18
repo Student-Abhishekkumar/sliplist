@@ -13,19 +13,46 @@ import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ContentContainer, Screen } from '../components/Screen';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { SlipHeaderEditor, type SlipSaveStatus } from '../components/SlipHeaderEditor';
 import { SlipPaper } from '../components/SlipPaper';
 import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
+import { useSettingsStore } from '../store/useSettingsStore';
 import { useShoppingStore } from '../store/useShoppingStore';
+import { useSlipStore } from '../store/useSlipStore';
 import { colors, spacing, textStyles } from '../theme';
 import { logWarning } from '../utils/errors';
-import { buildPersonSlip, buildSlipFilename, buildTripSlip } from '../utils/slip';
+import {
+  buildPersonSlip,
+  buildSlipFilename,
+  buildSlipHeaderData,
+  buildTripSlip,
+  toSlipHeaderFields,
+  type SlipDocument,
+  type SlipHeaderFields,
+} from '../utils/slip';
 import { renderSlipHtml } from '../utils/slipHtml';
+import { readSlipLogoDataUri } from '../utils/slipLogo';
 import { computeTripSplit } from '../utils/split';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'SlipPreview'>;
-type ExportKind = 'pdf' | 'image';
+type ExportKind = 'pdf' | 'image' | 'whatsapp';
+
+const AUTOSAVE_DELAY_MS = 650;
+
+interface FieldValidation {
+  valid: boolean;
+  titleError: string | null;
+  dateError: string | null;
+}
+
+function validateSlipFields(fields: SlipHeaderFields): FieldValidation {
+  const titleError =
+    fields.tripTitle.trim().length === 0 ? t('slip.titleRequired') : null;
+  const dateError = Number.isNaN(Date.parse(fields.dateTime)) ? t('slip.dateInvalid') : null;
+  return { valid: !titleError && !dateError, titleError, dateError };
+}
 
 /**
  * Copy a freshly generated temporary export (from expo-print or view-shot)
@@ -45,7 +72,11 @@ async function stageExportFile(uri: string, filename: string): Promise<string> {
   }
 }
 
-/** Store-style slip preview for the whole trip or one person, with PDF/image share. */
+/**
+ * Store-style slip preview for the whole trip or one person. The editable
+ * header card saves per-trip overrides (debounced), and PDF/image/WhatsApp
+ * exports are built from the same dark receipt as the on-screen preview.
+ */
 export function SlipPreviewScreen({ navigation, route }: Props) {
   useLanguage();
 
@@ -57,19 +88,39 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
   const loadShopping = useShoppingStore((state) => state.loadShopping);
   const clearError = useShoppingStore((state) => state.clearError);
 
+  const profile = useSettingsStore((state) => state.slipProfile);
+
+  const storeSlip = useSlipStore((state) => state.slip);
+  const storeSlipTripId = useSlipStore((state) => state.slipTripId);
+  const loadingSlip = useSlipStore((state) => state.loadingSlip);
+  const slipError = useSlipStore((state) => state.slipError);
+  const loadSlipForTrip = useSlipStore((state) => state.loadSlipForTrip);
+  const saveSlip = useSlipStore((state) => state.saveSlip);
+  const clearSlipError = useSlipStore((state) => state.clearSlipError);
+
+  const activeSlip = storeSlip && storeSlipTripId === tripId ? storeSlip : null;
+
   const [loadSettled, setLoadSettled] = useState(false);
+  const loadAll = useCallback(async () => {
+    await Promise.allSettled([loadShopping(tripId), loadSlipForTrip(tripId)]);
+  }, [loadShopping, loadSlipForTrip, tripId]);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      void loadShopping(tripId).finally(() => {
+      void loadAll().finally(() => {
         if (active) setLoadSettled(true);
       });
       return () => {
         active = false;
       };
-    }, [loadShopping, tripId]),
+    }, [loadAll]),
   );
+
+  const retryLoad = useCallback(() => {
+    setLoadSettled(false);
+    void loadAll().finally(() => setLoadSettled(true));
+  }, [loadAll]);
 
   const shopping = data?.trip.id === tripId ? data : null;
   const split = useMemo(() => {
@@ -94,7 +145,6 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(
     route.params.personId ?? null,
   );
-  const [generatedAt] = useState(() => new Date().toISOString());
   const [exporting, setExporting] = useState<ExportKind | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const slipRef = useRef<ComponentRef<typeof View>>(null);
@@ -113,56 +163,229 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
     }
   }, [shopping, selectedPersonId]);
 
-  const slip = useMemo(() => {
-    if (!shopping || !split) return null;
-    const unpricedItemCount = shopping.items.filter((item) => item.pricePaise <= 0).length;
-    const selectedPerson = selectedPersonId
-      ? split.people.find((person) => person.personId === selectedPersonId)
-      : undefined;
+  // Editable header state + autosave bookkeeping.
+  const [fields, setFields] = useState<SlipHeaderFields | null>(null);
+  const fieldsRef = useRef<SlipHeaderFields | null>(null);
+  const [saveStatus, setSaveStatus] = useState<SlipSaveStatus>('idle');
+  const editVersionRef = useRef(0);
+  const savedVersionRef = useRef(0);
+  const initializedSlipIdRef = useRef<string | null>(null);
+  const saveQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  const exportLockRef = useRef(false);
+  const leavingRef = useRef(false);
+  const awaitingLeaveRef = useRef(false);
 
-    if (selectedPerson) {
-      return buildPersonSlip({
-        tripTitle: shopping.trip.title,
-        tripDate: shopping.trip.date,
-        person: selectedPerson,
-        roundOffMode: shopping.trip.roundOffMode,
-        unpricedItemCount,
-        generatedAt,
+  useEffect(() => {
+    initializedSlipIdRef.current = null;
+    fieldsRef.current = null;
+    editVersionRef.current = 0;
+    savedVersionRef.current = 0;
+    setFields(null);
+    setSaveStatus('idle');
+    setExportError(null);
+  }, [tripId]);
+
+  // Seed the editor once from the persisted slip; later saves update the store
+  // but never overwrite in-progress edits.
+  useEffect(() => {
+    if (!activeSlip) return;
+    if (initializedSlipIdRef.current === activeSlip.id) return;
+    initializedSlipIdRef.current = activeSlip.id;
+    const next = toSlipHeaderFields(activeSlip);
+    fieldsRef.current = next;
+    editVersionRef.current = 0;
+    savedVersionRef.current = 0;
+    setFields(next);
+    setSaveStatus('idle');
+  }, [activeSlip]);
+
+  const buildDocument = useCallback(
+    (headerFields: SlipHeaderFields): SlipDocument | null => {
+      if (!shopping || !split || !activeSlip) return null;
+      const unpricedItemCount = shopping.items.filter((item) => item.pricePaise <= 0).length;
+
+      const personRecord = selectedPersonId
+        ? shopping.people.find((person) => person.id === selectedPersonId) ?? null
+        : null;
+      const personSplit = selectedPersonId
+        ? split.people.find((person) => person.personId === selectedPersonId) ?? null
+        : null;
+      const person =
+        personRecord && personSplit
+          ? { name: personSplit.personName, phone: personRecord.phone }
+          : null;
+
+      const header = buildSlipHeaderData(headerFields, {
+        slipNo: activeSlip.slipNo,
+        person,
+        upiId: profile.upiId,
       });
-    }
 
-    return buildTripSlip({
-      tripTitle: shopping.trip.title,
-      tripDate: shopping.trip.date,
-      purchases: shopping.items.map((item) => ({
-        name: item.name,
-        unit: item.unit,
-        qtyMilli: item.totalQtyMilli,
-        pricePaise: item.pricePaise,
-        participantNames: item.participants.map((participant) => participant.personName),
-      })),
-      extras: shopping.extras.map((extra) => ({
-        label: extra.label,
-        amountPaise: extra.amountPaise,
-      })),
-      split,
-      roundOffMode: shopping.trip.roundOffMode,
-      generatedAt,
+      if (person && personSplit) {
+        return buildPersonSlip({
+          tripTitle: headerFields.tripTitle,
+          tripDate: shopping.trip.date,
+          person: personSplit,
+          roundOffMode: shopping.trip.roundOffMode,
+          unpricedItemCount,
+          generatedAt: activeSlip.createdAt,
+          header,
+        });
+      }
+
+      return buildTripSlip({
+        tripTitle: headerFields.tripTitle,
+        tripDate: shopping.trip.date,
+        purchases: shopping.items.map((item) => ({
+          name: item.name,
+          unit: item.unit,
+          qtyMilli: item.totalQtyMilli,
+          pricePaise: item.pricePaise,
+          participantNames: item.participants.map((participant) => participant.personName),
+        })),
+        extras: shopping.extras.map((extra) => ({
+          label: extra.label,
+          amountPaise: extra.amountPaise,
+        })),
+        split,
+        roundOffMode: shopping.trip.roundOffMode,
+        generatedAt: activeSlip.createdAt,
+        header,
+      });
+    },
+    [shopping, split, activeSlip, selectedPersonId, profile.upiId],
+  );
+
+  const receiptDocument = useMemo(
+    () => (fields ? buildDocument(fields) : null),
+    [fields, buildDocument],
+  );
+
+  const selectedPersonName = useMemo(() => {
+    if (!selectedPersonId || !shopping) return null;
+    return (
+      shopping.people.find((person) => person.id === selectedPersonId)?.name ?? null
+    );
+  }, [selectedPersonId, shopping]);
+
+  const runSave = useCallback((): Promise<boolean> => {
+    const task = saveQueueRef.current.then(async () => {
+      const snapshot = fieldsRef.current;
+      if (!snapshot) return true;
+      if (editVersionRef.current <= savedVersionRef.current) return true;
+      if (!validateSlipFields(snapshot).valid) return false;
+
+      const version = editVersionRef.current;
+      setSaveStatus('saving');
+      const updated = await saveSlip(tripId, snapshot);
+      if (!updated) {
+        setSaveStatus('idle');
+        return false;
+      }
+      if (savedVersionRef.current < version) savedVersionRef.current = version;
+      setSaveStatus(editVersionRef.current === version ? 'saved' : 'idle');
+      return true;
     });
-  }, [shopping, split, selectedPersonId, generatedAt]);
+
+    const guarded = task.catch((saveFailure) => {
+      logWarning('slip.save', saveFailure);
+      setSaveStatus('idle');
+      return false;
+    });
+    saveQueueRef.current = guarded;
+    return guarded;
+  }, [saveSlip, tripId]);
+
+  const handleFieldsChange = useCallback((next: SlipHeaderFields) => {
+    fieldsRef.current = next;
+    editVersionRef.current += 1;
+    setFields(next);
+    setSaveStatus('idle');
+    setExportError(null);
+    if (useSlipStore.getState().slipError) {
+      useSlipStore.getState().clearSlipError();
+    }
+  }, []);
+
+  // Debounced autosave while editing valid details.
+  useEffect(() => {
+    if (!fields || !activeSlip) return;
+    if (!validateSlipFields(fields).valid) return;
+    if (editVersionRef.current <= savedVersionRef.current) return;
+    const timer = setTimeout(() => {
+      void runSave();
+    }, AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [fields, activeSlip, runSave]);
+
+  // Best-effort flush if the screen goes away without a beforeRemove event.
+  useEffect(() => {
+    return () => {
+      const snapshot = fieldsRef.current;
+      if (!snapshot) return;
+      if (editVersionRef.current <= savedVersionRef.current) return;
+      if (!validateSlipFields(snapshot).valid) return;
+      void runSave();
+    };
+  }, [runSave]);
+
+  // Flush pending header edits before navigating away (back button/swipe/gesture).
+  useEffect(() => {
+    return navigation.addListener('beforeRemove', (event) => {
+      if (leavingRef.current) return;
+      if (awaitingLeaveRef.current) {
+        event.preventDefault();
+        return;
+      }
+      const snapshot = fieldsRef.current;
+      const dirty = Boolean(snapshot) && editVersionRef.current > savedVersionRef.current;
+      if (!dirty) return;
+      event.preventDefault();
+      awaitingLeaveRef.current = true;
+      void runSave().finally(() => {
+        awaitingLeaveRef.current = false;
+        leavingRef.current = true;
+        navigation.dispatch(event.data.action);
+      });
+    });
+  }, [navigation, runSave]);
+
+  const prepareExport = useCallback(async (): Promise<boolean> => {
+    const snapshot = fieldsRef.current;
+    if (!snapshot) return false;
+    if (!validateSlipFields(snapshot).valid) {
+      setExportError(t('slip.invalidDetails'));
+      return false;
+    }
+    return runSave();
+  }, [runSave]);
 
   const sharePdf = useCallback(async () => {
-    if (!slip || exporting !== null) return;
+    if (exportLockRef.current) return;
+    exportLockRef.current = true;
     setExportError(null);
     setExporting('pdf');
     try {
+      if (!(await prepareExport())) return;
+      const snapshot = fieldsRef.current;
+      const activeDoc = snapshot ? buildDocument(snapshot) : null;
+      if (!activeDoc) {
+        setExportError(t('slip.exportError'));
+        return;
+      }
       const available = await Sharing.isAvailableAsync();
       if (!available) {
         setExportError(t('slip.sharingUnavailable'));
         return;
       }
-      const { uri } = await Print.printToFileAsync({ html: renderSlipHtml(slip) });
-      const staged = await stageExportFile(uri, buildSlipFilename(slip, 'pdf'));
+      const logoDataUri =
+        !activeDoc.header.hideFlags.logo && activeDoc.header.logoUri
+          ? await readSlipLogoDataUri(activeDoc.header.logoUri)
+          : null;
+      const { uri } = await Print.printToFileAsync({
+        html: renderSlipHtml(activeDoc, { logoDataUri }),
+      });
+      const staged = await stageExportFile(uri, buildSlipFilename(activeDoc, 'pdf'));
       await Sharing.shareAsync(staged, {
         mimeType: 'application/pdf',
         UTI: 'com.adobe.pdf',
@@ -172,57 +395,72 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
       logWarning('slip.pdf', err);
       setExportError(t('slip.exportError'));
     } finally {
+      exportLockRef.current = false;
       setExporting(null);
     }
-  }, [slip, exporting]);
+  }, [buildDocument, prepareExport]);
 
-  const shareImage = useCallback(async () => {
-    if (!slip || exporting !== null) return;
-    if (!slipRef.current) {
-      setExportError(t('slip.exportError'));
-      return;
-    }
-    setExportError(null);
-    setExporting('image');
-    try {
-      const available = await Sharing.isAvailableAsync();
-      if (!available) {
-        setExportError(t('slip.sharingUnavailable'));
-        return;
+  const shareReceiptPng = useCallback(
+    async (kind: 'image' | 'whatsapp') => {
+      if (exportLockRef.current) return;
+      exportLockRef.current = true;
+      setExportError(null);
+      setExporting(kind);
+      try {
+        if (!(await prepareExport())) return;
+        const snapshot = fieldsRef.current;
+        const activeDoc = snapshot ? buildDocument(snapshot) : null;
+        if (!activeDoc) {
+          setExportError(t('slip.exportError'));
+          return;
+        }
+        if (!slipRef.current) {
+          setExportError(t('slip.exportError'));
+          return;
+        }
+        const available = await Sharing.isAvailableAsync();
+        if (!available) {
+          setExportError(t('slip.sharingUnavailable'));
+          return;
+        }
+        const uri = await captureRef(slipRef, {
+          format: 'png',
+          result: 'tmpfile',
+          quality: 1,
+        });
+        const staged = await stageExportFile(uri, buildSlipFilename(activeDoc, 'png'));
+        await Sharing.shareAsync(staged, {
+          mimeType: 'image/png',
+          UTI: 'public.png',
+          dialogTitle: t(
+            kind === 'whatsapp' ? 'slip.whatsappDialogTitle' : 'slip.imageDialogTitle',
+          ),
+        });
+      } catch (err) {
+        logWarning(kind === 'whatsapp' ? 'slip.whatsapp' : 'slip.image', err);
+        setExportError(t('slip.exportError'));
+      } finally {
+        exportLockRef.current = false;
+        setExporting(null);
       }
-      const uri = await captureRef(slipRef, {
-        format: 'png',
-        result: 'tmpfile',
-        quality: 1,
-      });
-      const staged = await stageExportFile(uri, buildSlipFilename(slip, 'png'));
-      await Sharing.shareAsync(staged, {
-        mimeType: 'image/png',
-        UTI: 'public.png',
-        dialogTitle: t('slip.imageDialogTitle'),
-      });
-    } catch (err) {
-      logWarning('slip.image', err);
-      setExportError(t('slip.exportError'));
-    } finally {
-      setExporting(null);
-    }
-  }, [slip, exporting]);
+    },
+    [buildDocument, prepareExport],
+  );
 
-  if (!shopping || !split || !slip) {
+  if (!shopping || !split || !activeSlip || !fields || !receiptDocument) {
+    const stillLoading = !loadSettled || loading || loadingSlip;
     return (
       <Screen>
         <ContentContainer>
           <ScreenHeader title={t('slip.title')} onBack={() => navigation.goBack()} />
         </ContentContainer>
         <View style={styles.centered}>
-          {loading || (!loadSettled && !error) ? (
+          {stillLoading ? (
             <ActivityIndicator color={colors.accent} size="large" />
           ) : (
             <View style={styles.stateWrap}>
-              {error ? (
-                <ErrorBanner message={error} onRetry={() => void loadShopping(tripId)} />
-              ) : null}
+              {error ? <ErrorBanner message={error} onRetry={retryLoad} /> : null}
+              {slipError ? <ErrorBanner message={slipError} onRetry={retryLoad} /> : null}
               <EmptyState
                 icon="receipt-outline"
                 title={t('slip.notFoundTitle')}
@@ -260,11 +498,14 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
     );
   }
 
-  const bannerMessage = exportError ?? error;
+  const validation = validateSlipFields(fields);
+  const bannerMessage = exportError ?? slipError ?? error;
   const dismissBanner = () => {
     if (exportError) setExportError(null);
+    else if (slipError) clearSlipError();
     else clearError();
   };
+  const isExporting = exporting !== null;
 
   return (
     <Screen>
@@ -282,39 +523,54 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
         </ContentContainer>
       ) : null}
 
-      <View style={styles.modeBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.modeContent}
-        >
-          <Chip
-            label={t('slip.modeTrip')}
-            selected={selectedPersonId === null}
-            onPress={() => setSelectedPersonId(null)}
-            disabled={exporting !== null}
-          />
-          {shopping.people.map((person) => (
-            <Chip
-              key={person.id}
-              label={person.name}
-              selected={selectedPersonId === person.id}
-              onPress={() => setSelectedPersonId(person.id)}
-              disabled={exporting !== null}
-            />
-          ))}
-        </ScrollView>
-      </View>
-
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <ContentContainer style={styles.paperWrap}>
-          <View style={styles.paperFrame}>
-            <SlipPaper ref={slipRef} document={slip} />
+        <ContentContainer style={styles.content}>
+          <SlipHeaderEditor
+            slipNo={activeSlip.slipNo}
+            fields={fields}
+            onChange={handleFieldsChange}
+            titleError={validation.titleError}
+            dateError={validation.dateError}
+            selectedPersonName={selectedPersonName}
+            upiId={profile.upiId}
+            status={saveStatus}
+            disabled={isExporting}
+          />
+
+          <View style={styles.modeBar}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.modeContent}
+            >
+              <Chip
+                label={t('slip.modeTrip')}
+                selected={selectedPersonId === null}
+                onPress={() => setSelectedPersonId(null)}
+                disabled={isExporting}
+              />
+              {shopping.people.map((person) => (
+                <Chip
+                  key={person.id}
+                  label={person.name}
+                  selected={selectedPersonId === person.id}
+                  onPress={() => setSelectedPersonId(person.id)}
+                  disabled={isExporting}
+                />
+              ))}
+            </ScrollView>
           </View>
-          <Text style={styles.hint}>{t('slip.exportHint')}</Text>
+
+          <View style={styles.paperWrap}>
+            <View style={styles.paperFrame}>
+              <SlipPaper ref={slipRef} document={receiptDocument} />
+            </View>
+            <Text style={styles.hint}>{t('slip.exportHint')}</Text>
+          </View>
         </ContentContainer>
       </ScrollView>
 
@@ -324,22 +580,30 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
             label={t('slip.shareImage')}
             variant="secondary"
             icon="image-outline"
-            onPress={() => void shareImage()}
+            onPress={() => void shareReceiptPng('image')}
             loading={exporting === 'image'}
-            disabled={exporting !== null}
+            disabled={isExporting}
             fullWidth={false}
             style={styles.dockButton}
           />
           <Button
             label={t('slip.sharePdf')}
+            variant="secondary"
             icon="document-text-outline"
             onPress={() => void sharePdf()}
             loading={exporting === 'pdf'}
-            disabled={exporting !== null}
+            disabled={isExporting}
             fullWidth={false}
             style={styles.dockButton}
           />
         </View>
+        <Button
+          label={t('slip.shareWhatsApp')}
+          icon="logo-whatsapp"
+          onPress={() => void shareReceiptPng('whatsapp')}
+          loading={exporting === 'whatsapp'}
+          disabled={isExporting}
+        />
       </BottomDock>
     </Screen>
   );
@@ -361,22 +625,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },
+  scrollContent: {
+    paddingBottom: spacing.xxl,
+  },
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    gap: spacing.lg,
+  },
   modeBar: {
     borderBottomWidth: 1,
     borderBottomColor: colors.borderSubtle,
     paddingBottom: spacing.sm,
   },
   modeContent: {
-    paddingHorizontal: spacing.lg,
     gap: spacing.sm,
     paddingVertical: 2,
   },
-  scrollContent: {
-    paddingBottom: spacing.xxl,
-  },
   paperWrap: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
     gap: spacing.md,
   },
   paperFrame: {
@@ -385,6 +651,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     borderWidth: 1,
     borderColor: colors.border,
+    overflow: 'hidden',
   },
   hint: {
     ...textStyles.caption,

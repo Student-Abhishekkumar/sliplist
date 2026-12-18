@@ -1,14 +1,21 @@
 import { formatDisplayDate } from '../date';
 import { formatPaise, formatSignedPaise } from '../money';
+import { buildQrMatrix } from '../qr';
 import {
   buildPersonSlip,
   buildSlipFilename,
+  buildSlipHeaderData,
   buildTripSlip,
+  buildUpiPaymentUri,
+  formatReceiptDateTime,
   formatSlipTimestamp,
   shouldShowRoundOff,
+  toSlipHeaderFields,
   type SlipDocument,
+  type SlipHeaderFields,
 } from '../slip';
-import { escapeHtml, renderSlipHtml } from '../slipHtml';
+import { escapeHtml, renderSlipHtml, sanitizeLogoDataUri } from '../slipHtml';
+import { DEFAULT_SLIP_HIDE_FLAGS } from '../slipProfile';
 import { computeTripSplit, type PersonSplit, type TripSplitResult } from '../split';
 
 const PEOPLE = [
@@ -470,5 +477,242 @@ describe('renderSlipHtml', () => {
 
   it('escapeHtml covers all five special characters', () => {
     expect(escapeHtml(`<&>"'`)).toBe('&lt;&amp;&gt;&quot;&#39;');
+  });
+});
+
+describe('slip header helpers', () => {
+  const localIso = new Date(2026, 11, 18, 9, 5, 0, 0).toISOString();
+
+  function makeFields(overrides: Partial<SlipHeaderFields> = {}): SlipHeaderFields {
+    return {
+      tripTitle: 'Diwali',
+      dateTime: localIso,
+      shopName: 'Sharma & Sons',
+      shopAddress: 'Line 1\nLine 2',
+      shopPhone: '98765 43210',
+      buyerName: 'Rahul',
+      buyerPhone: '91234 56780',
+      paymentMode: 'upi',
+      gstin: '22AAAAA0000A1Z5',
+      gstinVisible: true,
+      note: 'Thank you\nvisit again',
+      logoUri: 'file:///docs/slip-logos/logo.png',
+      hideFlags: { ...DEFAULT_SLIP_HIDE_FLAGS },
+      ...overrides,
+    };
+  }
+
+  function customTripDoc(overrides: Partial<SlipHeaderFields> = {}): SlipDocument {
+    const fields = makeFields(overrides);
+    const header = buildSlipHeaderData(fields, {
+      slipNo: 'SL-0007',
+      upiId: '  shop@upi  ',
+    });
+    return { ...makeTripDoc(), header };
+  }
+
+  it('formats receipt date/time locally and respects hiding time', () => {
+    expect(formatReceiptDateTime(localIso, false)).toBe(`${formatDisplayDate('2026-12-18')} · 09:05`);
+    expect(formatReceiptDateTime(localIso, true)).toBe(formatDisplayDate('2026-12-18'));
+    expect(formatReceiptDateTime('bad', false)).toBe('');
+  });
+
+  it('maps a stored slip to editable header fields without sharing hide-flag references', () => {
+    const fields = makeFields();
+    const slip = {
+      id: 'slip_1',
+      tripId: 'trip_1',
+      slipNo: 'SL-0007',
+      ...fields,
+      createdAt: localIso,
+      updatedAt: localIso,
+    };
+    const mapped = toSlipHeaderFields(slip);
+    expect(mapped).toEqual(fields);
+    expect(mapped.hideFlags).not.toBe(slip.hideFlags);
+    expect(mapped.hideFlags).toEqual(slip.hideFlags);
+  });
+
+  it('billed-to auto-fills the selected person and trims the UPI ID', () => {
+    const fields = makeFields();
+    const personHeader = buildSlipHeaderData(fields, {
+      slipNo: 'SL-0007',
+      person: { name: 'Priya', phone: '90000 00000' },
+      upiId: '  shop@upi  ',
+    });
+    expect(personHeader).toMatchObject({
+      slipNo: 'SL-0007',
+      billedToName: 'Priya',
+      billedToPhone: '90000 00000',
+      upiId: 'shop@upi',
+      tripTitle: 'Diwali',
+    });
+    expect(personHeader.hideFlags).not.toBe(fields.hideFlags);
+
+    const noPhone = buildSlipHeaderData(fields, { person: { name: 'Anu', phone: null } });
+    expect(noPhone.billedToName).toBe('Anu');
+    expect(noPhone.billedToPhone).toBe('');
+
+    const tripHeader = buildSlipHeaderData(fields);
+    expect(tripHeader.billedToName).toBe('Rahul');
+    expect(tripHeader.billedToPhone).toBe('91234 56780');
+    expect(tripHeader.upiId).toBe('');
+    expect(tripHeader.slipNo).toBe('');
+  });
+
+  it('builds UPI deep links from integer paise', () => {
+    expect(buildUpiPaymentUri(buildSlipHeaderData(makeFields({ shopName: '  ' }), { upiId: '  ' }), 5000)).toBeNull();
+
+    const uri = buildUpiPaymentUri(
+      buildSlipHeaderData(makeFields({ shopName: 'Sharma & Sons' }), {
+        slipNo: 'SL-0007',
+        upiId: 'shop@upi',
+      }),
+      12345,
+    );
+    expect(uri).not.toBeNull();
+    const parsed = new URL(uri as string);
+    expect(parsed.protocol).toBe('upi:');
+    expect(parsed.hostname).toBe('pay');
+    expect(parsed.searchParams.get('pa')).toBe('shop@upi');
+    expect(parsed.searchParams.get('pn')).toBe('Sharma & Sons');
+    expect(parsed.searchParams.get('am')).toBe('123.45');
+    expect(parsed.searchParams.get('cu')).toBe('INR');
+    expect(parsed.searchParams.get('tn')).toBe('SL-0007');
+
+    const noAmount = buildUpiPaymentUri(
+      buildSlipHeaderData(makeFields({ shopName: '' }), { upiId: 'shop@upi' }),
+      0,
+    ) as string;
+    expect(noAmount).not.toContain('am=');
+    expect(new URL(noAmount).searchParams.get('pn')).toBe('SlipList');
+    expect(new URL(noAmount).searchParams.get('tn')).toBe('Diwali');
+  });
+
+  it('renders the full dark receipt header, logo, note, UPI QR and thank-you line', () => {
+    const html = renderSlipHtml(customTripDoc(), {
+      logoDataUri: 'data:image/png;base64,AAAA',
+    });
+
+    expect(html).toContain('<!DOCTYPE html>');
+    expect(html).toContain('Sharma &amp; Sons');
+    expect(html).toContain('Line 1<br />Line 2');
+    expect(html).toContain('98765 43210');
+    expect(html).toContain('GSTIN: 22AAAAA0000A1Z5');
+    expect(html).toContain('SL-0007');
+    expect(html).toContain('09:05');
+    expect(html).toContain('UPI');
+    expect(html).toContain('Rahul');
+    expect(html).toContain('91234 56780');
+    expect(html).toContain('Thank you<br />visit again');
+    expect(html).toContain('Thank you');
+    expect(html).toContain('src="data:image/png;base64,AAAA"');
+    expect(html).toContain('Shop logo');
+    expect(html).toContain('<svg');
+    expect(html).toContain('Scan to pay');
+    expect(html).toContain('shop@upi');
+    expect(html).toContain('Open any UPI app to pay this amount.');
+  });
+
+  it('omits invalid and non-base64 logo data URIs', () => {
+    const doc = customTripDoc();
+    const external = renderSlipHtml(doc, { logoDataUri: 'https://example.com/logo.png' });
+    expect(external).not.toContain('<img');
+    expect(external).not.toContain('Shop logo');
+
+    const malformed = renderSlipHtml(doc, { logoDataUri: 'data:image/svg+xml;base64,AAAA' });
+    expect(malformed).not.toContain('<img');
+  });
+
+  it('honours every hide flag and gstinVisible toggle', () => {
+    const hidden = renderSlipHtml(
+      customTripDoc({
+        buyerName: 'Vikram',
+        buyerPhone: '95555 12345',
+        gstinVisible: false,
+        hideFlags: {
+          time: true,
+          shopAddress: true,
+          shopPhone: true,
+          buyer: true,
+          logo: true,
+          upiQr: true,
+          note: true,
+          paymentMode: true,
+        },
+      }),
+      { logoDataUri: 'data:image/png;base64,AAAA' },
+    );
+
+    expect(hidden).toContain('Sharma &amp; Sons');
+    expect(hidden).toContain('SL-0007');
+    expect(hidden).toContain(formatDisplayDate('2026-12-18'));
+    expect(hidden).not.toContain('· 09:05');
+    expect(hidden).not.toContain('Line 1');
+    expect(hidden).not.toContain('98765 43210');
+    expect(hidden).not.toContain('22AAAAA0000A1Z5');
+    expect(hidden).not.toContain('Vikram');
+    expect(hidden).not.toContain('95555 12345');
+    expect(hidden).not.toContain('Thank you<br />visit again');
+    expect(hidden).not.toContain('<img');
+    expect(hidden).not.toContain('<svg');
+    expect(hidden).not.toContain('Scan to pay');
+    expect(hidden).not.toContain('shop@upi');
+    expect(hidden).not.toContain('Payment');
+    expect(hidden).toContain('Thank you');
+  });
+
+  it('omits the UPI block for zero totals or missing UPI IDs', () => {
+    const noUpi = renderSlipHtml(
+      { ...customTripDoc(), header: buildSlipHeaderData(makeFields(), { slipNo: 'SL-0007' }) },
+    );
+    expect(noUpi).not.toContain('<svg');
+    expect(noUpi).not.toContain('Scan to pay');
+
+    const zeroTotal = renderSlipHtml({ ...customTripDoc(), totalPaise: 0 });
+    expect(zeroTotal).not.toContain('<svg');
+    expect(zeroTotal).not.toContain('Scan to pay');
+  });
+
+  it('validates logo data URIs strictly', () => {
+    expect(sanitizeLogoDataUri('data:image/png;base64,AAAA')).toBe('data:image/png;base64,AAAA');
+    expect(sanitizeLogoDataUri('data:image/jpeg;base64,AA==')).toBe('data:image/jpeg;base64,AA==');
+    expect(sanitizeLogoDataUri(null)).toBeNull();
+    expect(sanitizeLogoDataUri('')).toBeNull();
+    expect(sanitizeLogoDataUri('data:text/html;base64,AAAA')).toBeNull();
+    expect(sanitizeLogoDataUri('data:image/svg+xml;base64,AAAA')).toBeNull();
+    expect(sanitizeLogoDataUri('javascript:alert(1)')).toBeNull();
+    expect(sanitizeLogoDataUri('data:image/png;base64,')).toBeNull();
+  });
+});
+
+describe('buildQrMatrix', () => {
+  it('builds a deterministic square matrix with a 4-module quiet zone', () => {
+    const matrix = buildQrMatrix('upi://pay?pa=shop@upi&pn=Sharma&cu=INR');
+    expect(matrix).not.toBeNull();
+    const first = matrix!;
+    expect(first.size).toBeGreaterThan(16);
+    expect(first.modules).toHaveLength(first.size);
+    expect(first.modules.every((row) => row.length === first.size)).toBe(true);
+
+    // Quiet zone borders are all light.
+    for (let i = 0; i < first.size; i += 1) {
+      for (const index of [0, 1, 2, 3, first.size - 4, first.size - 3, first.size - 2, first.size - 1]) {
+        expect(first.modules[index]?.[i]).toBe(false);
+        expect(first.modules[i]?.[index]).toBe(false);
+      }
+    }
+    // Inner symbol contains dark modules.
+    const innerDark = first.modules
+      .slice(4, first.size - 4)
+      .some((row) => row.slice(4, first.size - 4).some(Boolean));
+    expect(innerDark).toBe(true);
+
+    expect(buildQrMatrix('upi://pay?pa=shop@upi&pn=Sharma&cu=INR')).toEqual(first);
+  });
+
+  it('returns null for empty input', () => {
+    expect(buildQrMatrix('')).toBeNull();
+    expect(buildQrMatrix('   ')).toBeNull();
   });
 });

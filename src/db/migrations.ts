@@ -106,4 +106,54 @@ export const MIGRATIONS: readonly Migration[] = [
         ON purchase_groups(trip_id, name_key, unit);
     `,
   },
+  {
+    version: 3,
+    name: 'slip_header_and_catalog_aliases',
+    // One reusable receipt header per trip, a single-row slip number counter,
+    // and a place for Scan-to-List corrections (step 5) to remember aliases.
+    // `item_catalog` from v1 is reused as-is.
+    up: `
+      CREATE TABLE slips (
+        id TEXT PRIMARY KEY NOT NULL,
+        trip_id TEXT NOT NULL UNIQUE REFERENCES trips(id) ON DELETE CASCADE,
+        slip_no TEXT NOT NULL,
+        date_time TEXT NOT NULL,
+        trip_title TEXT NOT NULL,
+        shop_name TEXT NOT NULL DEFAULT '',
+        shop_address TEXT NOT NULL DEFAULT '',
+        shop_phone TEXT NOT NULL DEFAULT '',
+        buyer_name TEXT NOT NULL DEFAULT '',
+        buyer_phone TEXT NOT NULL DEFAULT '',
+        payment_mode TEXT NOT NULL DEFAULT 'cash'
+          CHECK (payment_mode IN ('cash', 'upi', 'card', 'credit', 'other')),
+        gstin TEXT NOT NULL DEFAULT '',
+        gstin_visible INTEGER NOT NULL DEFAULT 0 CHECK (gstin_visible IN (0, 1)),
+        note TEXT NOT NULL DEFAULT '',
+        logo_uri TEXT,
+        hide_flags TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE slip_counters (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        prefix TEXT NOT NULL,
+        next_number INTEGER NOT NULL CHECK (next_number >= 1),
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE item_catalog_aliases (
+        id TEXT PRIMARY KEY NOT NULL,
+        alias TEXT NOT NULL,
+        alias_key TEXT NOT NULL UNIQUE,
+        canonical_name TEXT NOT NULL,
+        usage_count INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX idx_slips_trip ON slips(trip_id);
+      CREATE INDEX idx_item_catalog_aliases_canonical ON item_catalog_aliases(canonical_name);
+    `,
+  },
 ];

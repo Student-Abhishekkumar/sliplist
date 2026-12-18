@@ -1,6 +1,8 @@
 import { DarkTheme, type Theme } from '@react-navigation/native';
 import { Platform, StyleSheet } from 'react-native';
 
+export { receiptColors } from './receipt';
+
 /**
  * SlipList is dark-only by design. There is intentionally no light palette.
  * High contrast values are chosen to stay readable in bright shop lighting.

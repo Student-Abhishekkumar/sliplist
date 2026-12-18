@@ -1,4 +1,16 @@
-import type { Item, Person, RoundOffMode, Trip, TripExtra, TripStatus } from '../db/models';
+import type {
+  Item,
+  PaymentMode,
+  Person,
+  RoundOffMode,
+  Slip,
+  SlipCounter,
+  SlipHideFlags,
+  Trip,
+  TripExtra,
+  TripStatus,
+} from '../db/models';
+import type { SlipHeaderFields } from '../utils/slip';
 import type { Unit } from '../utils/quantity';
 
 export interface TripSummary extends Trip {
@@ -107,6 +119,30 @@ export interface UpdateExtraInput {
   amountPaise?: number;
 }
 
+/** Defaults copied from the reusable Slip profile when a trip slip is created. */
+export interface SlipDefaultsInput {
+  shopName: string;
+  shopAddress: string;
+  shopPhone: string;
+  buyerName: string;
+  buyerPhone: string;
+  paymentMode: PaymentMode;
+  gstin: string;
+  gstinVisible: boolean;
+  note: string;
+  logoUri: string | null;
+  hideFlags: SlipHideFlags;
+}
+
+export interface EnsureSlipInput {
+  prefix: string;
+  defaults: SlipDefaultsInput;
+  /** Injectable clock for deterministic tests. */
+  now?: string;
+}
+
+export type UpdateSlipInput = Partial<SlipHeaderFields>;
+
 /**
  * The only data surface screens and stores talk to. The SQLite implementation
  * lives behind this interface so a cloud-synced (Supabase) implementation can
@@ -158,4 +194,17 @@ export interface TripRepository {
   addExtra(tripId: string, input: CreateExtraInput): Promise<TripExtra>;
   updateExtra(extraId: string, input: UpdateExtraInput): Promise<void>;
   deleteExtra(extraId: string): Promise<void>;
+
+  /** Receipt header for a trip, or null before the slip is first created. */
+  getSlip(tripId: string): Promise<Slip | null>;
+  /**
+   * Return the trip's slip, creating it from profile defaults and allocating
+   * the next slip number atomically when it does not exist yet.
+   */
+  ensureSlip(tripId: string, input: EnsureSlipInput): Promise<Slip>;
+  /** Save per-trip header overrides. */
+  updateSlip(tripId: string, input: UpdateSlipInput): Promise<Slip>;
+  getSlipCounter(): Promise<SlipCounter | null>;
+  /** Restart numbering at 1 using the given prefix; existing slips are unchanged. */
+  resetSlipCounter(prefix: string): Promise<SlipCounter>;
 }
