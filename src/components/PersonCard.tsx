@@ -1,0 +1,226 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { t, tCount } from '../i18n';
+import type { PersonWithItems } from '../repositories';
+import { colors, radius, spacing, textStyles } from '../theme';
+import type { Item } from '../db/models';
+import { formatQtyWithUnit } from '../utils/quantity';
+import { getInitials } from '../utils/text';
+import { Card } from './Card';
+import { IconButton } from './IconButton';
+
+interface PersonCardProps {
+  person: PersonWithItems;
+  onAddItem: () => void;
+  onEditPerson: () => void;
+  onDeletePerson: () => void;
+  onEditItem: (item: Item) => void;
+  onDeleteItem: (item: Item) => void;
+}
+
+/**
+ * Each person gets their own box/card. Items are listed inside the card, with
+ * an add-item action pinned at the bottom of the card.
+ */
+export function PersonCard({
+  person,
+  onAddItem,
+  onEditPerson,
+  onDeletePerson,
+  onEditItem,
+  onDeleteItem,
+}: PersonCardProps) {
+  const itemsCount = tCount('personCard.itemsCount', person.items.length);
+  const meta = person.phone ? `${person.phone} · ${itemsCount}` : itemsCount;
+
+  return (
+    <Card style={styles.card}>
+      <View style={styles.header}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{getInitials(person.name)}</Text>
+        </View>
+        <View style={styles.headerText}>
+          <Text style={styles.name} numberOfLines={1}>
+            {person.name}
+          </Text>
+          <Text style={styles.meta} numberOfLines={1}>
+            {meta}
+          </Text>
+        </View>
+        <IconButton
+          icon="pencil-outline"
+          onPress={onEditPerson}
+          accessibilityLabel={t('personCard.editPerson', { name: person.name })}
+          iconSize={20}
+        />
+        <IconButton
+          icon="trash-outline"
+          onPress={onDeletePerson}
+          accessibilityLabel={t('personCard.deletePerson', { name: person.name })}
+          iconSize={20}
+        />
+      </View>
+
+      <View style={styles.items}>
+        {person.items.length === 0 ? (
+          <Text style={styles.noItems}>{t('personCard.noItems')}</Text>
+        ) : (
+          person.items.map((item, index) => (
+            <Pressable
+              key={item.id}
+              onPress={() => onEditItem(item)}
+              accessibilityRole="button"
+              accessibilityLabel={t('personCard.editItem', { name: item.name })}
+              style={({ pressed }) => [
+                styles.itemRow,
+                index > 0 && styles.itemDivider,
+                pressed && styles.itemPressed,
+              ]}
+            >
+              <View style={styles.bullet} />
+              <View style={styles.itemText}>
+                <Text style={styles.itemName} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                {item.note ? (
+                  <Text style={styles.itemNote} numberOfLines={1}>
+                    {item.note}
+                  </Text>
+                ) : null}
+              </View>
+              <Text style={styles.qty}>{formatQtyWithUnit(item.qtyMilli, item.unit)}</Text>
+              <IconButton
+                icon="trash-outline"
+                onPress={() => onDeleteItem(item)}
+                accessibilityLabel={t('personCard.deleteItem', { name: item.name })}
+                iconSize={18}
+              />
+            </Pressable>
+          ))
+        )}
+      </View>
+
+      <Pressable
+        onPress={onAddItem}
+        accessibilityRole="button"
+        accessibilityLabel={t('personCard.addItem')}
+        style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
+      >
+        <Ionicons name="add-circle-outline" size={20} color={colors.accent} />
+        <Text style={styles.addLabel}>{t('personCard.addItem')}</Text>
+      </Pressable>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accentMuted,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    color: colors.accent,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  headerText: {
+    flex: 1,
+    marginRight: spacing.xs,
+  },
+  name: {
+    ...textStyles.heading,
+  },
+  meta: {
+    ...textStyles.caption,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  items: {
+    backgroundColor: colors.backgroundElevated,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    paddingHorizontal: spacing.sm,
+  },
+  noItems: {
+    ...textStyles.secondary,
+    color: colors.textMuted,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.md,
+  },
+  itemRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingLeft: spacing.xs,
+    paddingRight: 0,
+    paddingVertical: spacing.xs,
+  },
+  itemDivider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+  itemPressed: {
+    opacity: 0.75,
+  },
+  bullet: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.accent,
+    marginLeft: spacing.xs,
+  },
+  itemText: {
+    flex: 1,
+  },
+  itemName: {
+    ...textStyles.bodyStrong,
+  },
+  itemNote: {
+    ...textStyles.caption,
+    color: colors.textMuted,
+    marginTop: 2,
+  },
+  qty: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  addButton: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    borderStyle: 'dashed',
+    backgroundColor: colors.accentMuted,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  addButtonPressed: {
+    opacity: 0.75,
+  },
+  addLabel: {
+    color: colors.accent,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+});

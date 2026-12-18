@@ -1,0 +1,192 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { EmptyState } from '../components/EmptyState';
+import { ErrorBanner } from '../components/ErrorBanner';
+import { IconButton } from '../components/IconButton';
+import { ContentContainer, Screen } from '../components/Screen';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { TripCard } from '../components/TripCard';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { useLanguage } from '../hooks/useLanguage';
+import { t } from '../i18n';
+import type { TripsStackParamList } from '../navigation/types';
+import { useTripStore } from '../store/useTripStore';
+import { colors, radius, spacing } from '../theme';
+
+type Props = NativeStackScreenProps<TripsStackParamList, 'History'>;
+
+/** Completed trips with instant local search across title, person, item, and date. */
+export function HistoryScreen({ navigation }: Props) {
+  useLanguage();
+
+  const [query, setQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(query, 250);
+
+  const history = useTripStore((state) => state.history);
+  const loading = useTripStore((state) => state.historyLoading);
+  const error = useTripStore((state) => state.error);
+  const loadHistory = useTripStore((state) => state.loadHistory);
+  const clearError = useTripStore((state) => state.clearError);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadHistory(debouncedQuery);
+    }, [loadHistory, debouncedQuery]),
+  );
+
+  const hasQuery = debouncedQuery.trim().length > 0;
+  const showInitialLoader = loading && history.length === 0 && !hasQuery;
+
+  return (
+    <Screen edges={['top', 'left', 'right', 'bottom']}>
+      <ContentContainer>
+        <ScreenHeader title={t('history.title')} onBack={() => navigation.goBack()} />
+        <View style={styles.searchWrap}>
+          <View style={styles.searchBar}>
+            <Ionicons name="search" size={20} color={colors.textMuted} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t('history.searchPlaceholder')}
+              placeholderTextColor={colors.textMuted}
+              style={styles.searchInput}
+              selectionColor={colors.accent}
+              cursorColor={colors.accent}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="search"
+              accessibilityLabel={t('history.searchLabel')}
+            />
+            {query.length > 0 ? (
+              <IconButton
+                icon="close-circle"
+                onPress={() => setQuery('')}
+                accessibilityLabel={t('history.clearSearch')}
+                iconSize={20}
+              />
+            ) : null}
+          </View>
+        </View>
+      </ContentContainer>
+
+      {error ? (
+        <ContentContainer style={styles.bannerWrap}>
+          <ErrorBanner
+            message={error}
+            onRetry={() => void loadHistory(debouncedQuery)}
+            onDismiss={clearError}
+          />
+        </ContentContainer>
+      ) : null}
+
+      {showInitialLoader ? (
+        <View style={styles.loaderWrap}>
+          <ActivityIndicator color={colors.accent} size="large" />
+        </View>
+      ) : (
+        <FlatList
+          data={history}
+          keyExtractor={(item) => item.id}
+          keyboardShouldPersistTaps="handled"
+          renderItem={({ item }) => (
+            <TripCard
+              trip={item}
+              onPress={() => navigation.navigate('TripDetail', { tripId: item.id })}
+            />
+          )}
+          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          contentContainerStyle={[
+            styles.listContent,
+            history.length === 0 && styles.listContentEmpty,
+          ]}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={loading && history.length > 0}
+              onRefresh={() => void loadHistory(debouncedQuery)}
+              tintColor={colors.accent}
+              colors={[colors.accent]}
+              progressBackgroundColor={colors.surface}
+            />
+          }
+          ListEmptyComponent={
+            hasQuery ? (
+              <EmptyState
+                icon="search-outline"
+                title={t('history.noResultsTitle')}
+                message={t('history.noResultsMessage')}
+              />
+            ) : (
+              <EmptyState
+                icon="time-outline"
+                title={t('history.emptyTitle')}
+                message={t('history.emptyMessage')}
+              />
+            )
+          }
+        />
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  searchWrap: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.md,
+  },
+  searchBar: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingLeft: spacing.lg,
+    paddingRight: spacing.xs,
+  },
+  searchInput: {
+    flex: 1,
+    minHeight: 50,
+    color: colors.textPrimary,
+    fontSize: 16,
+    paddingVertical: spacing.sm,
+  },
+  bannerWrap: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
+  loaderWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listContent: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xxl,
+  },
+  listContentEmpty: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
+  separator: {
+    height: spacing.md,
+  },
+});

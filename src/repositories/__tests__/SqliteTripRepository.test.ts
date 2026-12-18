@@ -1,0 +1,736 @@
+import { DatabaseSync } from 'node:sqlite';
+import { MIGRATIONS } from '../../db/migrations';
+import { SqliteTripRepository } from '../SqliteTripRepository';
+
+/**
+ * Minimal async adapter around Node's built-in SQLite that mirrors the subset
+ * of expo-sqlite's API used by the repository. This lets the real repository
+ * SQL run against an in-memory database in Jest (no device or native module).
+ */
+type SqlParam = string | number | null;
+
+class TestDatabase {
+  private readonly db: DatabaseSync;
+
+  constructor() {
+    this.db = new DatabaseSync(':memory:');
+    this.db.exec('PRAGMA foreign_keys = ON;');
+    // Apply every migration in order, mirroring db/database.ts::runMigrations.
+    for (const migration of MIGRATIONS) {
+      this.db.exec(migration.up);
+      this.db.exec(`PRAGMA user_version = ${migration.version};`);
+    }
+  }
+
+  private static flatten(params: unknown[]): SqlParam[] {
+    if (params.length === 1 && Array.isArray(params[0])) {
+      return params[0] as SqlParam[];
+    }
+    return params as SqlParam[];
+  }
+
+  async execAsync(sql: string): Promise<void> {
+    this.db.exec(sql);
+  }
+
+  async runAsync(
+    sql: string,
+    ...params: unknown[]
+  ): Promise<{ changes: number; lastInsertRowId: number }> {
+    const result = this.db.prepare(sql).run(...TestDatabase.flatten(params));
+    return {
+      changes: Number(result.changes),
+      lastInsertRowId: Number(result.lastInsertRowid),
+    };
+  }
+
+  async getFirstAsync<T>(sql: string, ...params: unknown[]): Promise<T | null> {
+    const row = this.db.prepare(sql).get(...TestDatabase.flatten(params));
+    return row === undefined ? null : (row as T);
+  }
+
+  async getAllAsync<T>(sql: string, ...params: unknown[]): Promise<T[]> {
+    return this.db.prepare(sql).all(...TestDatabase.flatten(params)) as T[];
+  }
+
+  async withExclusiveTransactionAsync(task: (txn: TestDatabase) => Promise<void>): Promise<void> {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      await task(this);
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+}
+
+let mockDb: TestDatabase;
+
+jest.mock('../../db/database', () => ({
+  getDatabase: () => Promise.resolve(mockDb),
+}));
+
+const repo = new SqliteTripRepository();
+
+beforeEach(() => {
+  mockDb = new TestDatabase();
+});
+
+async function seedTrip() {
+  const trip = await repo.createTrip({ title: 'Sunday grocery run', date: '2026-12-18' });
+  const rahul = await repo.addPerson(trip.id, { name: 'Rahul', phone: '9876543210' });
+  const priya = await repo.addPerson(trip.id, { name: 'Priya' });
+  return { trip, rahul, priya };
+}
+
+describe('SqliteTripRepository — trips and people', () => {
+  it('creates a trip with defaults and lists it as active', async () => {
+    const trip = await repo.createTrip({ title: '  Sunday   grocery  ', date: '2026-12-18' });
+    expect(trip).toMatchObject({
+      title: 'Sunday grocery',
+      date: '2026-12-18',
+      status: 'open',
+      roundOffMode: 'none',
+      extraChargesPaise: 0,
+    });
+
+    const active = await repo.listTrips({ status: 'open' });
+    expect(active).toHaveLength(1);
+    expect(active[0]).toMatchObject({ id: trip.id, peopleCount: 0, itemCount: 0, peopleNames: [] });
+    expect(await repo.listHistory()).toEqual([]);
+  });
+
+  it('rejects invalid trip input', async () => {
+    await expect(repo.createTrip({ title: '   ', date: '2026-12-18' })).rejects.toThrow('Enter a trip name.');
+    await expect(repo.createTrip({ title: 'Trip', date: '2026-02-31' })).rejects.toThrow('Pick a valid date.');
+  });
+
+  it('adds, updates, and cleans up people in sort order', async () => {
+    const { trip, rahul, priya } = await seedTrip();
+    expect(rahul.sortOrder).toBe(0);
+    expect(priya.sortOrder).toBe(1);
+    expect(rahul.phone).toBe('9876543210');
+    expect(priya.phone).toBeNull();
+
+    await repo.updatePerson(priya.id, { name: 'Priya Sharma', phone: '+91 98765 43210' });
+    const detail = await repo.getTripDetail(trip.id);
+    expect(detail?.people.map((p) => p.name)).toEqual(['Rahul', 'Priya Sharma']);
+    expect(detail?.people[1]?.phone).toBe('+91 98765 43210');
+
+    await expect(repo.addPerson(trip.id, { name: '' })).rejects.toThrow('Enter a name.');
+    await expect(repo.addPerson(trip.id, { name: 'Bad', phone: '123' })).rejects.toThrow(
+      'Enter a valid phone number',
+    );
+  });
+
+  it('cascades deletes from trip to people, items, and groups', async () => {
+    const { trip, rahul, priya } = await seedTrip();
+    await repo.addItem(rahul.id, { name: 'Sugar', qtyMilli: 2000, unit: 'kg' });
+    await repo.addItem(priya.id, { name: 'Sugar', qtyMilli: 3000, unit: 'kg' });
+    await repo.addItem(rahul.id, { name: 'Rice', qtyMilli: 1000, unit: 'kg' });
+
+    await repo.deleteTrip(trip.id);
+    expect(await repo.getTrip(trip.id)).toBeNull();
+    expect(await repo.getTripDetail(trip.id)).toBeNull();
+    expect(await mockDb.getAllAsync('SELECT * FROM people')).toHaveLength(0);
+    expect(await mockDb.getAllAsync('SELECT * FROM items')).toHaveLength(0);
+    expect(await mockDb.getAllAsync('SELECT * FROM purchase_groups')).toHaveLength(0);
+  });
+});
+
+describe('SqliteTripRepository — items and shared groups', () => {
+  it('auto-groups identical name+unit across people into one purchase group', async () => {
+    const { trip, rahul, priya } = await seedTrip();
+
+    await repo.addItem(rahul.id, { name: 'Sugar', qtyMilli: 2000, unit: 'kg', note: '  fine  ' });
+    await repo.addItem(rahul.id, { name: 'Rice', qtyMilli: 1000, unit: 'kg' });
+    await repo.addItem(priya.id, { name: '  sugar ', qtyMilli: 3000, unit: 'kg' });
+
+    const detail = await repo.getTripDetail(trip.id);
+    const rahulSugar = detail?.people[0]?.items.find((i) => i.name === 'Sugar');
+    const priyaSugar = detail?.people[1]?.items[0];
+    expect(rahulSugar?.qtyMilli).toBe(2000);
+    expect(rahulSugar?.note).toBe('fine');
+    expect(priyaSugar?.name).toBe('sugar');
+    // Same normalized name + unit -> both rows point at the same group.
+    expect(rahulSugar?.groupId).toBe(priyaSugar?.groupId);
+
+    const groups = await mockDb.getAllAsync<{ name_key: string; unit: string }>(
+      'SELECT name_key, unit FROM purchase_groups ORDER BY name_key',
+    );
+    expect(groups).toHaveLength(2);
+    expect(groups.map((g) => g.name_key)).toEqual(['rice', 'sugar']);
+
+    expect(await repo.listTrips({ status: 'open' })).toMatchObject([
+      { id: trip.id, peopleCount: 2, itemCount: 3 },
+    ]);
+  });
+
+  it('keeps the same item name with different units in separate groups', async () => {
+    const { rahul, priya } = await seedTrip();
+    await repo.addItem(rahul.id, { name: 'Milk', qtyMilli: 2000, unit: 'ml' });
+    await repo.addItem(priya.id, { name: 'Milk', qtyMilli: 2, unit: 'L' });
+    expect(await mockDb.getAllAsync('SELECT * FROM purchase_groups')).toHaveLength(2);
+  });
+
+  it('rejects invalid item input', async () => {
+    const { rahul } = await seedTrip();
+    await expect(repo.addItem(rahul.id, { name: ' ', qtyMilli: 1000, unit: 'kg' })).rejects.toThrow(
+      'Enter an item name.',
+    );
+    await expect(repo.addItem(rahul.id, { name: 'Sugar', qtyMilli: 0, unit: 'kg' })).rejects.toThrow(
+      'Quantity must be greater than zero.',
+    );
+    await expect(repo.addItem(rahul.id, { name: 'Sugar', qtyMilli: 1000, unit: 'box' as never })).rejects.toThrow(
+      'Choose a valid unit.',
+    );
+  });
+
+  it('re-groups an item when its unit changes and cleans up the empty group', async () => {
+    const { trip, rahul, priya } = await seedTrip();
+    await repo.addItem(rahul.id, { name: 'Sugar', qtyMilli: 2000, unit: 'kg' });
+    const priyaSugar = await repo.addItem(priya.id, { name: 'Sugar', qtyMilli: 1000, unit: 'kg' });
+    const rahulRice = await repo.addItem(rahul.id, { name: 'Rice', qtyMilli: 1000, unit: 'kg' });
+
+    // Move Priya's sugar into her own 'g' group by changing unit.
+    await repo.updateItem(priyaSugar.id, { unit: 'g', qtyMilli: 250 });
+
+    const detail = await repo.getTripDetail(trip.id);
+    const sugarKg = detail?.people[0]?.items.find((i) => i.name === 'Sugar');
+    const sugarG = detail?.people[1]?.items.find((i) => i.name === 'Sugar');
+    expect(sugarKg?.unit).toBe('kg');
+    expect(sugarG?.unit).toBe('g');
+    expect(sugarKg?.groupId).not.toBe(sugarG?.groupId);
+
+    // Rename Rahul's rice -> it moves to a fresh group and the old rice group is removed.
+    // Sugar keeps two groups (one per unit): kg for Rahul, g for Priya.
+    await repo.updateItem(rahulRice.id, { name: 'Basmati Rice' });
+    const renamed = await repo.getItem(rahulRice.id);
+    expect(renamed?.groupId).not.toBe(rahulRice.groupId);
+    const groupsAfter = await mockDb.getAllAsync<{ name_key: string }>(
+      'SELECT name_key FROM purchase_groups ORDER BY name_key',
+    );
+    expect(groupsAfter.map((g) => g.name_key)).toEqual(['basmati rice', 'sugar', 'sugar']);
+    const rahulRiceGroups = await mockDb.getAllAsync<{ name_key: string }>(
+      `SELECT pg.name_key FROM purchase_groups pg
+       JOIN items i ON i.group_id = pg.id
+       WHERE i.id = ?`,
+      rahulRice.id,
+    );
+    expect(rahulRiceGroups).toEqual([{ name_key: 'basmati rice' }]);
+  });
+
+  it('deletes an item and removes its group only when empty', async () => {
+    const { trip, rahul, priya } = await seedTrip();
+    const rahulSugar = await repo.addItem(rahul.id, { name: 'Sugar', qtyMilli: 2000, unit: 'kg' });
+    const priyaSugar = await repo.addItem(priya.id, { name: 'Sugar', qtyMilli: 3000, unit: 'kg' });
+    const rahulRice = await repo.addItem(rahul.id, { name: 'Rice', qtyMilli: 1000, unit: 'kg' });
+
+    await repo.deleteItem(rahulRice.id);
+    expect(await repo.getItem(rahulRice.id)).toBeNull();
+    expect(await mockDb.getAllAsync('SELECT * FROM purchase_groups')).toHaveLength(1);
+
+    await repo.deleteItem(rahulSugar.id);
+    // Shared sugar group still has Priya's row.
+    expect(await mockDb.getAllAsync('SELECT * FROM purchase_groups')).toHaveLength(1);
+    expect(await repo.getTripDetail(trip.id)).toMatchObject({
+      people: [
+        { name: 'Rahul', items: [] },
+        { name: 'Priya', items: [{ id: priyaSugar.id }] },
+      ],
+    });
+
+    await repo.deleteItem(priyaSugar.id);
+    expect(await mockDb.getAllAsync('SELECT * FROM purchase_groups')).toHaveLength(0);
+  });
+
+  it('cleans up orphaned groups when a person is deleted', async () => {
+    const { trip, rahul, priya } = await seedTrip();
+    await repo.addItem(rahul.id, { name: 'Sugar', qtyMilli: 2000, unit: 'kg' });
+    await repo.addItem(rahul.id, { name: 'Rice', qtyMilli: 1000, unit: 'kg' });
+    await repo.addItem(priya.id, { name: 'Sugar', qtyMilli: 3000, unit: 'kg' });
+
+    await repo.deletePerson(rahul.id);
+    const detail = await repo.getTripDetail(trip.id);
+    expect(detail?.people.map((p) => p.name)).toEqual(['Priya']);
+    const groups = await mockDb.getAllAsync<{ name_key: string }>('SELECT name_key FROM purchase_groups');
+    expect(groups.map((g) => g.name_key)).toEqual(['sugar']);
+  });
+});
+
+describe('SqliteTripRepository — shopping mode and extras', () => {
+  async function seedThreeWithSugar() {
+    const { trip, rahul, priya } = await seedTrip();
+    const anu = await repo.addPerson(trip.id, { name: 'Anu' });
+    await repo.addItem(rahul.id, { name: 'Sugar', qtyMilli: 2000, unit: 'kg' });
+    await repo.addItem(priya.id, { name: 'Sugar', qtyMilli: 3000, unit: 'kg' });
+    await repo.addItem(anu.id, { name: 'Sugar', qtyMilli: 1000, unit: 'kg' });
+    const data = await repo.getShoppingData(trip.id);
+    const sugar = data?.items.find((item) => item.nameKey === 'sugar');
+    if (!sugar) throw new Error('Expected a Sugar shopping item');
+    return { trip, rahul, priya, anu, sugar };
+  }
+
+  it('returns shopping data with merged participants ordered by trip people order', async () => {
+    const { trip, rahul, priya, sugar } = await seedThreeWithSugar();
+    const data = await repo.getShoppingData(trip.id);
+    expect(data?.trip.id).toBe(trip.id);
+    expect(data?.people.map((person) => person.name)).toEqual(['Rahul', 'Priya', 'Anu']);
+    expect(data?.items).toHaveLength(1);
+    expect(data?.items[0]).toMatchObject({
+      id: sugar.id,
+      name: 'Sugar',
+      nameKey: 'sugar',
+      unit: 'kg',
+      pricePaise: 0,
+      bought: false,
+      totalQtyMilli: 6000,
+    });
+    expect(data?.items[0]?.participants.map((p) => [p.personName, p.qtyMilli])).toEqual([
+      ['Rahul', 2000],
+      ['Priya', 3000],
+      ['Anu', 1000],
+    ]);
+    expect(data?.items[0]?.participants[0]?.itemIds).toHaveLength(1);
+
+    expect(await repo.getShoppingData('missing')).toBeNull();
+    // Rahul's phone and ids are untouched.
+    expect(data?.people[0]).toMatchObject({ id: rahul.id, phone: '9876543210' });
+    expect(data?.people[1]?.id).toBe(priya.id);
+  });
+
+  it('updates a group price and bought flag', async () => {
+    const { trip, sugar } = await seedThreeWithSugar();
+
+    await repo.updateGroupPrice(sugar.id, 12345);
+    await repo.setGroupBought(sugar.id, true);
+    const priced = await repo.getShoppingData(trip.id);
+    expect(priced?.items[0]).toMatchObject({ pricePaise: 12345, bought: true });
+
+    await repo.updateGroupPrice(sugar.id, 0);
+    await repo.setGroupBought(sugar.id, false);
+    const reset = await repo.getShoppingData(trip.id);
+    expect(reset?.items[0]).toMatchObject({ pricePaise: 0, bought: false });
+
+    await expect(repo.updateGroupPrice(sugar.id, -1)).rejects.toThrow('Enter a valid price.');
+    await expect(repo.updateGroupPrice(sugar.id, 1.5)).rejects.toThrow('Enter a valid price.');
+    await expect(repo.updateGroupPrice(sugar.id, 100_000_000)).rejects.toThrow('Enter a valid price.');
+    await expect(repo.updateGroupPrice('missing', 100)).rejects.toThrow('That item could not be found.');
+    await expect(repo.setGroupBought('missing', true)).rejects.toThrow('That item could not be found.');
+  });
+
+  it('splits an unpriced participant into their own separate line and keeps the price', async () => {
+    const { trip, rahul, priya, anu, sugar } = await seedThreeWithSugar();
+    await repo.updateGroupPrice(sugar.id, 10000);
+
+    // Untick Anu: Rahul + Priya keep the ₹100 line; Anu gets an unpriced line.
+    await repo.setGroupParticipants(sugar.id, [rahul.id, priya.id]);
+
+    const data = await repo.getShoppingData(trip.id);
+    expect(data?.items).toHaveLength(2);
+    const shared = data?.items.find((item) => item.id === sugar.id);
+    const separate = data?.items.find((item) => item.id !== sugar.id);
+    expect(shared?.pricePaise).toBe(10000);
+    expect(shared?.participants.map((p) => [p.personName, p.qtyMilli])).toEqual([
+      ['Rahul', 2000],
+      ['Priya', 3000],
+    ]);
+    expect(shared?.totalQtyMilli).toBe(5000);
+    expect(separate).toMatchObject({
+      name: 'Sugar',
+      nameKey: 'sugar',
+      unit: 'kg',
+      pricePaise: 0,
+      bought: false,
+      totalQtyMilli: 1000,
+    });
+    expect(separate?.participants.map((p) => [p.personName, p.qtyMilli])).toEqual([['Anu', 1000]]);
+    expect(anu.id).toBeTruthy();
+  });
+
+  it('merges another split of the same item back into a shared group', async () => {
+    const { trip, rahul, priya, anu, sugar } = await seedThreeWithSugar();
+    await repo.updateGroupPrice(sugar.id, 10000);
+    await repo.setGroupParticipants(sugar.id, [rahul.id, priya.id]);
+
+    // Add Anu back: her separate group is unpriced, so it is emptied and removed.
+    await repo.setGroupParticipants(sugar.id, [rahul.id, priya.id, anu.id]);
+    const data = await repo.getShoppingData(trip.id);
+    expect(data?.items).toHaveLength(1);
+    expect(data?.items[0]?.id).toBe(sugar.id);
+    expect(data?.items[0]?.pricePaise).toBe(10000);
+    expect(data?.items[0]?.participants.map((p) => p.personName)).toEqual(['Rahul', 'Priya', 'Anu']);
+    expect(data?.items[0]?.totalQtyMilli).toBe(6000);
+  });
+
+  it('can move a person from a separate unpriced line into another group', async () => {
+    const { trip, rahul, priya, anu, sugar } = await seedThreeWithSugar();
+    await repo.setGroupParticipants(sugar.id, [rahul.id, priya.id]);
+    const split = await repo.getShoppingData(trip.id);
+    const anuGroup = split?.items.find((item) => item.participants[0]?.personId === anu.id);
+    if (!anuGroup) throw new Error('Expected a separate Anu group');
+
+    // Edit Anu's line to include Priya: Priya leaves the first group (now Rahul only)
+    // and joins Anu's line.
+    await repo.setGroupParticipants(anuGroup.id, [anu.id, priya.id]);
+    const merged = await repo.getShoppingData(trip.id);
+    expect(merged?.items).toHaveLength(2);
+    const first = merged?.items.find((item) => item.id === sugar.id);
+    const second = merged?.items.find((item) => item.id === anuGroup.id);
+    expect(first?.participants.map((p) => p.personName)).toEqual(['Rahul']);
+    expect(second?.participants.map((p) => [p.personName, p.qtyMilli])).toEqual([
+      ['Priya', 3000],
+      ['Anu', 1000],
+    ]);
+    expect(trip.id).toBeTruthy();
+  });
+
+  it('rejects invalid participant selections and never drops a priced split', async () => {
+    const { trip, rahul, priya, anu, sugar } = await seedThreeWithSugar();
+    await expect(repo.setGroupParticipants(sugar.id, [])).rejects.toThrow('Choose at least one person.');
+    await expect(repo.setGroupParticipants(sugar.id, [rahul.id, 'stranger'])).rejects.toThrow(
+      'Selected people must have requested this item.',
+    );
+    await expect(repo.setGroupParticipants('missing', [rahul.id])).rejects.toThrow(
+      'That item could not be found.',
+    );
+
+    // Split Anu out and give her separate line a price.
+    await repo.setGroupParticipants(sugar.id, [rahul.id, priya.id]);
+    const split = await repo.getShoppingData(trip.id);
+    const anuGroup = split?.items.find((item) => item.participants[0]?.personId === anu.id);
+    if (!anuGroup) throw new Error('Expected a separate Anu group');
+    await repo.updateGroupPrice(anuGroup.id, 3000);
+
+    // Merging Anu back would empty her ₹30 line -> refuse and roll back.
+    await expect(repo.setGroupParticipants(sugar.id, [rahul.id, priya.id, anu.id])).rejects.toThrow(
+      'another split of this item already has a price',
+    );
+
+    const after = await repo.getShoppingData(trip.id);
+    expect(after?.items).toHaveLength(2);
+    const keptShared = after?.items.find((item) => item.id === sugar.id);
+    const keptAnu = after?.items.find((item) => item.id === anuGroup.id);
+    expect(keptShared?.participants.map((p) => p.personName)).toEqual(['Rahul', 'Priya']);
+    expect(keptAnu).toMatchObject({ pricePaise: 3000 });
+    expect(keptAnu?.participants.map((p) => p.personName)).toEqual(['Anu']);
+
+    // Saving the same selection again is a no-op that succeeds.
+    await repo.setGroupParticipants(sugar.id, [rahul.id, priya.id]);
+  });
+
+  it('adds, updates, deletes extra charges and keeps the trip net cache in sync', async () => {
+    const { trip } = await seedTrip();
+    expect((await repo.getShoppingData(trip.id))?.extras).toEqual([]);
+
+    const delivery = await repo.addExtra(trip.id, { label: '  Delivery  ', amountPaise: 5000 });
+    const discount = await repo.addExtra(trip.id, { label: 'Coupon', amountPaise: -2000 });
+    expect(delivery).toMatchObject({ label: 'Delivery', amountPaise: 5000, sortOrder: 0 });
+    expect(discount).toMatchObject({ label: 'Coupon', amountPaise: -2000, sortOrder: 1 });
+    expect((await repo.getTrip(trip.id))?.extraChargesPaise).toBe(3000);
+
+    const data = await repo.getShoppingData(trip.id);
+    expect(data?.extras.map((extra) => [extra.label, extra.amountPaise])).toEqual([
+      ['Delivery', 5000],
+      ['Coupon', -2000],
+    ]);
+
+    await repo.updateExtra(discount.id, { label: 'Festival discount', amountPaise: -2500 });
+    expect((await repo.getTrip(trip.id))?.extraChargesPaise).toBe(2500);
+    await repo.updateExtra(delivery.id, { amountPaise: 7000 });
+    expect((await repo.getTrip(trip.id))?.extraChargesPaise).toBe(4500);
+
+    await repo.deleteExtra(discount.id);
+    expect((await repo.getTrip(trip.id))?.extraChargesPaise).toBe(7000);
+    expect((await repo.getShoppingData(trip.id))?.extras.map((e) => e.label)).toEqual(['Delivery']);
+
+    await repo.deleteExtra(delivery.id);
+    expect((await repo.getTrip(trip.id))?.extraChargesPaise).toBe(0);
+    expect((await repo.getShoppingData(trip.id))?.extras).toEqual([]);
+  });
+
+  it('validates extra charges and removes them when the trip is deleted', async () => {
+    const { trip } = await seedTrip();
+    await expect(repo.addExtra(trip.id, { label: '  ', amountPaise: 100 })).rejects.toThrow(
+      'Enter a label.',
+    );
+    await expect(repo.addExtra(trip.id, { label: 'Bag', amountPaise: 0 })).rejects.toThrow(
+      'Enter an amount greater than zero.',
+    );
+    await expect(repo.addExtra(trip.id, { label: 'Bag', amountPaise: 1.5 })).rejects.toThrow(
+      'Enter an amount greater than zero.',
+    );
+    await expect(repo.addExtra('missing', { label: 'Bag', amountPaise: 100 })).rejects.toThrow(
+      'That trip could not be found.',
+    );
+    await expect(repo.updateExtra('missing', { label: 'X' })).rejects.toThrow(
+      'That charge could not be found.',
+    );
+    await expect(repo.deleteExtra('missing')).rejects.toThrow('That charge could not be found.');
+
+    const extra = await repo.addExtra(trip.id, { label: 'Bag', amountPaise: 1000 });
+    await expect(repo.updateExtra(extra.id, { label: '' })).rejects.toThrow('Enter a label.');
+    await expect(repo.updateExtra(extra.id, { amountPaise: 0 })).rejects.toThrow(
+      'Enter an amount greater than zero.',
+    );
+
+    await repo.deleteTrip(trip.id);
+    expect(await mockDb.getAllAsync('SELECT * FROM trip_extras')).toHaveLength(0);
+  });
+});
+
+describe('SqliteTripRepository — history and search', () => {
+  it('moves completed trips to history and searches person, item, title, and date', async () => {
+    const { trip, rahul, priya } = await seedTrip();
+    await repo.addItem(rahul.id, { name: 'Toor Dal', qtyMilli: 2000, unit: 'kg' });
+    await repo.addItem(priya.id, { name: 'Basmati Rice', qtyMilli: 5000, unit: 'kg' });
+
+    // Open trips are not in history.
+    expect(await repo.listHistory()).toHaveLength(0);
+
+    await repo.updateTrip(trip.id, { status: 'completed' });
+    const history = await repo.listHistory();
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({ id: trip.id, status: 'completed', peopleCount: 2, itemCount: 2 });
+    expect(await repo.listTrips({ status: 'open' })).toEqual([]);
+
+    expect((await repo.listHistory('rahul')).map((t) => t.id)).toEqual([trip.id]);
+    expect((await repo.listHistory('basmati')).map((t) => t.id)).toEqual([trip.id]);
+    expect((await repo.listHistory('grocery')).map((t) => t.id)).toEqual([trip.id]);
+    expect((await repo.listHistory('dec 2026')).map((t) => t.id)).toEqual([trip.id]);
+    expect((await repo.listHistory('2026-12-18')).map((t) => t.id)).toEqual([trip.id]);
+    expect((await repo.listHistory('priya dal')).map((t) => t.id)).toEqual([trip.id]);
+    expect(await repo.listHistory('chocolate')).toEqual([]);
+  });
+
+  it('orders history newest first and can reopen a trip', async () => {
+    const older = await repo.createTrip({ title: 'Older trip', date: '2026-11-01' });
+    const newer = await repo.createTrip({ title: 'Newer trip', date: '2026-12-01' });
+    await repo.updateTrip(older.id, { status: 'completed' });
+    await repo.updateTrip(newer.id, { status: 'completed' });
+
+    expect((await repo.listHistory()).map((t) => t.id)).toEqual([newer.id, older.id]);
+
+    await repo.updateTrip(newer.id, { status: 'open' });
+    expect((await repo.listTrips({ status: 'open' })).map((t) => t.id)).toEqual([newer.id]);
+    expect((await repo.listHistory()).map((t) => t.id)).toEqual([older.id]);
+  });
+});
+
+describe('SqliteTripRepository — paste list batches and catalog', () => {
+  async function seedCatalogRow(name: string, usageCount: number) {
+    await mockDb.runAsync(
+      'INSERT INTO item_catalog (id, name, last_price_paise, usage_count) VALUES (?, ?, 0, ?)',
+      `cat_${usageCount}_${name}`,
+      name,
+      usageCount,
+    );
+  }
+
+  it('lists catalog names ordered by usage and merges distinct item names', async () => {
+    const { rahul, priya } = await seedTrip();
+    await repo.addItem(rahul.id, { name: 'Basmati Rice', qtyMilli: 1000, unit: 'kg' });
+    await repo.addItem(rahul.id, { name: '  toor   dal ', qtyMilli: 500, unit: 'kg' });
+    await repo.addItem(priya.id, { name: 'Toor Dal', qtyMilli: 500, unit: 'kg' });
+
+    await seedCatalogRow('Sugar', 5);
+    await seedCatalogRow('Milk', 9);
+    await seedCatalogRow('sugar', 4);
+    await seedCatalogRow('basmati rice', 2);
+
+    const names = await repo.listCatalogNames();
+    expect(names).toEqual(['Milk', 'Sugar', 'basmati rice', 'Toor Dal']);
+  });
+
+  it('creates a trip with people and items atomically, merging duplicate people and sharing groups', async () => {
+    const trip = await repo.createTripWithPeople({
+      title: '  Pasted   list ',
+      date: '2026-12-18',
+      people: [
+        {
+          name: 'Rahul',
+          phone: '9876543210',
+          items: [{ name: 'Rice', qtyMilli: 2000, unit: 'kg' }],
+        },
+        {
+          name: ' rahul ',
+          phone: '9999999999',
+          items: [{ name: '  rice ', qtyMilli: 1000, unit: 'kg', note: ' basmati ' }],
+        },
+        {
+          name: 'Priya',
+          items: [
+            { name: 'RICE', qtyMilli: 500, unit: 'kg' },
+            { name: 'Eggs', qtyMilli: 1000, unit: 'dozen' },
+          ],
+        },
+      ],
+    });
+
+    expect(trip).toMatchObject({
+      title: 'Pasted list',
+      date: '2026-12-18',
+      status: 'open',
+      roundOffMode: 'none',
+      extraChargesPaise: 0,
+    });
+
+    const detail = await repo.getTripDetail(trip.id);
+    expect(detail?.people.map((p) => p.name)).toEqual(['Rahul', 'Priya']);
+    expect(detail?.people.map((p) => p.sortOrder)).toEqual([0, 1]);
+
+    const rahul = detail?.people[0];
+    const priya = detail?.people[1];
+    expect(rahul?.phone).toBe('9876543210');
+    expect(rahul?.items.map((i) => [i.name, i.qtyMilli, i.unit, i.note])).toEqual([
+      ['Rice', 2000, 'kg', null],
+      ['rice', 1000, 'kg', 'basmati'],
+    ]);
+    expect(priya?.items.map((i) => [i.name, i.qtyMilli, i.unit, i.note])).toEqual([
+      ['RICE', 500, 'kg', null],
+      ['Eggs', 1000, 'dozen', null],
+    ]);
+
+    const riceItems = [...(rahul?.items ?? []), ...(priya?.items ?? [])].filter(
+      (item) => item.name.toLowerCase() === 'rice',
+    );
+    expect(new Set(riceItems.map((item) => item.groupId)).size).toBe(1);
+    expect(riceItems[0]?.groupId).not.toBe(priya?.items[1]?.groupId);
+
+    const groups = await mockDb.getAllAsync<{ name_key: string; unit: string }>(
+      'SELECT name_key, unit FROM purchase_groups ORDER BY name_key',
+    );
+    expect(groups.map((g) => [g.name_key, g.unit])).toEqual([
+      ['eggs', 'dozen'],
+      ['rice', 'kg'],
+    ]);
+    expect(await repo.listTrips({ status: 'open' })).toMatchObject([
+      { id: trip.id, peopleCount: 2, itemCount: 4 },
+    ]);
+  });
+
+  it('appends people to an existing trip, merging existing names and auto-grouping items', async () => {
+    const { trip, rahul, priya } = await seedTrip();
+    await repo.addItem(rahul.id, { name: 'Sugar', qtyMilli: 1000, unit: 'g' });
+
+    await repo.addPeopleToTrip(trip.id, [
+      {
+        name: 'RAHUL',
+        items: [
+          { name: 'sugar', qtyMilli: 500, unit: 'g' },
+          { name: 'Milk', qtyMilli: 1, unit: 'L' },
+        ],
+      },
+      {
+        name: 'priya',
+        phone: '9123456780',
+        items: [{ name: 'Sugar', qtyMilli: 2000, unit: 'g' }],
+      },
+      { name: 'Anu', items: [{ name: 'Sugar', qtyMilli: 1000, unit: 'g' }] },
+    ]);
+
+    const detail = await repo.getTripDetail(trip.id);
+    expect(detail?.people.map((p) => p.name)).toEqual(['Rahul', 'Priya', 'Anu']);
+    expect(detail?.people.map((p) => p.sortOrder)).toEqual([0, 1, 2]);
+    expect(detail?.people[0]?.id).toBe(rahul.id);
+    expect(detail?.people[1]?.id).toBe(priya.id);
+
+    expect(detail?.people[0]?.items.map((i) => [i.name, i.qtyMilli, i.unit])).toEqual([
+      ['Sugar', 1000, 'g'],
+      ['sugar', 500, 'g'],
+      ['Milk', 1, 'L'],
+    ]);
+    expect(detail?.people[1]?.phone).toBe('9123456780');
+    expect(detail?.people[1]?.items).toMatchObject([
+      { name: 'Sugar', qtyMilli: 2000, unit: 'g' },
+    ]);
+    expect(detail?.people[2]?.items).toMatchObject([
+      { name: 'Sugar', qtyMilli: 1000, unit: 'g' },
+    ]);
+
+    const sugarItems = (detail?.people ?? []).flatMap((p) =>
+      p.items.filter((i) => i.name.toLowerCase() === 'sugar'),
+    );
+    expect(sugarItems).toHaveLength(4);
+    expect(new Set(sugarItems.map((i) => i.groupId)).size).toBe(1);
+
+    const groups = await mockDb.getAllAsync<{ name_key: string; unit: string }>(
+      'SELECT name_key, unit FROM purchase_groups ORDER BY name_key',
+    );
+    expect(groups.map((g) => [g.name_key, g.unit])).toEqual([
+      ['milk', 'L'],
+      ['sugar', 'g'],
+    ]);
+  });
+
+  it('validates before writing so failed batch saves leave no partial rows', async () => {
+    await expect(
+      repo.createTripWithPeople({ title: 'Bad', date: '2026-12-18', people: [] }),
+    ).rejects.toThrow('Add at least one item.');
+    await expect(
+      repo.createTripWithPeople({
+        title: 'Bad',
+        date: '2026-12-18',
+        people: [
+          { name: 'Rahul', items: [{ name: 'Rice', qtyMilli: 1000, unit: 'kg' }] },
+          { name: '', items: [{ name: 'Sugar', qtyMilli: 1000, unit: 'kg' }] },
+        ],
+      }),
+    ).rejects.toThrow('Enter a name.');
+    await expect(
+      repo.createTripWithPeople({
+        title: 'Bad',
+        date: '2026-12-18',
+        people: [{ name: 'Rahul', items: [{ name: 'Rice', qtyMilli: 0, unit: 'kg' }] }],
+      }),
+    ).rejects.toThrow('Quantity must be greater than zero.');
+    await expect(
+      repo.createTripWithPeople({
+        title: 'Bad',
+        date: '2026-12-18',
+        people: [
+          {
+            name: 'Rahul',
+            items: [{ name: 'Rice', qtyMilli: 1000, unit: 'box' as never }],
+          },
+        ],
+      }),
+    ).rejects.toThrow('Choose a valid unit.');
+    await expect(
+      repo.createTripWithPeople({
+        title: 'Bad',
+        date: '2026-12-18',
+        people: [{ name: 'Rahul', items: [{ name: 'Rice', qtyMilli: 1000, unit: 'kg' }] }],
+        roundOffMode: 'bad' as never,
+      }),
+    ).rejects.toThrow('Invalid round-off setting.');
+
+    expect(await mockDb.getAllAsync('SELECT * FROM trips')).toHaveLength(0);
+    expect(await mockDb.getAllAsync('SELECT * FROM people')).toHaveLength(0);
+    expect(await mockDb.getAllAsync('SELECT * FROM items')).toHaveLength(0);
+    expect(await mockDb.getAllAsync('SELECT * FROM purchase_groups')).toHaveLength(0);
+
+    const { trip } = await seedTrip();
+    await expect(
+      repo.addPeopleToTrip(trip.id, [
+        { name: 'Anu', items: [{ name: 'Rice', qtyMilli: 1000, unit: 'kg' }] },
+        {
+          name: 'Vikram',
+          items: [{ name: 'Sugar', qtyMilli: 1000, unit: 'box' as never }],
+        },
+      ]),
+    ).rejects.toThrow('Choose a valid unit.');
+    await expect(repo.addPeopleToTrip(trip.id, [])).rejects.toThrow('Add at least one item.');
+    await expect(
+      repo.addPeopleToTrip('missing', [
+        { name: 'Anu', items: [{ name: 'Rice', qtyMilli: 1000, unit: 'kg' }] },
+      ]),
+    ).rejects.toThrow('That trip could not be found.');
+
+    const detail = await repo.getTripDetail(trip.id);
+    expect(detail?.people.map((p) => p.name)).toEqual(['Rahul', 'Priya']);
+    expect(await mockDb.getAllAsync('SELECT * FROM items')).toHaveLength(0);
+    expect(await mockDb.getAllAsync('SELECT * FROM purchase_groups')).toHaveLength(0);
+  });
+});
