@@ -14,8 +14,8 @@ export interface BootstrapResult {
 }
 
 /**
- * Opens and migrates SQLite, then hydrates settings from MMKV before any
- * screen renders. Database failure shows a retry screen instead of crashing.
+ * Opens and migrates SQLite, then hydrates settings from the local
+ * key-value store before any screen renders. Database failure shows a retry screen instead of crashing.
  */
 export function useBootstrap(): BootstrapResult {
   const [status, setStatus] = useState<BootstrapStatus>('loading');

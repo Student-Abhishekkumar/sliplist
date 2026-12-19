@@ -3,9 +3,9 @@ import type { PaymentMode, SlipHideFlags } from '../db/models';
 import { isPaymentMode } from '../db/models';
 
 /**
- * Reusable slip profile (stored in MMKV settings) and pure helpers for slip
- * headers. Per-trip overrides live in SQLite (`slips`), seeded from this
- * profile the first time a trip's slip is opened.
+ * Reusable slip profile (stored in the settings key-value store) and pure helpers for slip
+ * headers. Per-slip overrides live in SQLite (`slips`), seeded from this
+ * profile the first time a slip is opened.
  */
 
 export const DEFAULT_SLIP_HIDE_FLAGS: SlipHideFlags = {
@@ -91,7 +91,7 @@ export function formatSlipNo(prefix: string, nextNumber: number): string {
   return `${normalizeSlipPrefix(prefix)}-${String(safeNumber).padStart(4, '0')}`;
 }
 
-/** Validate + normalise untrusted profile data (MMKV JSON or a draft object). */
+/** Validate + normalise untrusted profile data (settings JSON or a draft object). */
 export function normalizeSlipProfile(value: unknown): SlipProfile {
   const source =
     value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};

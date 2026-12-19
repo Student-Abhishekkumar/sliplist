@@ -69,9 +69,9 @@ function persistRemove(key: string): void {
 }
 
 /**
- * Settings live in MMKV so they load synchronously and never touch the
- * relational database. Missing native MMKV (e.g. Expo Go) falls back to
- * in-memory defaults for the session.
+ * Settings live in a tiny SQLite key-value store so they load synchronously
+ * and never touch the relational database. The store works in Expo Go and
+ * development builds alike.
  */
 export const useSettingsStore = create<SettingsState>()((set, get) => ({
   hydrated: false,

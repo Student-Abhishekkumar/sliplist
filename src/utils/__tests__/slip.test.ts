@@ -307,7 +307,7 @@ describe('renderSlipHtml', () => {
 
     expect(html).toContain('<!DOCTYPE html>');
     expect(html).toContain(formatDisplayDate('2026-12-18'));
-    expect(html).toContain('Whole trip slip');
+    expect(html).toContain('Whole slip');
     expect(html).toContain('Sugar');
     expect(html).toContain('5 kg · Rahul, Priya');
     expect(html).toContain('Delivery');

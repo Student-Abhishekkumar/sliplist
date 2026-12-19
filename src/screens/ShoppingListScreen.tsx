@@ -71,6 +71,8 @@ function getCandidatesForItem(
 interface ShoppingItemCardProps {
   item: ShoppingItem;
   candidates: ParticipantCandidate[];
+  /** Hidden on single-person market slips where there is nothing to share. */
+  showParticipants: boolean;
   disabled: boolean;
   onToggle: () => void;
   onPressPrice: () => void;
@@ -80,13 +82,14 @@ interface ShoppingItemCardProps {
 function ShoppingItemCard({
   item,
   candidates,
+  showParticipants,
   disabled,
   onToggle,
   onPressPrice,
   onPressParticipants,
 }: ShoppingItemCardProps) {
   const bought = item.bought;
-  const canEditPeople = candidates.length > 1;
+  const canEditPeople = showParticipants && candidates.length > 1;
   const participantSummary = item.participants
     .map((participant) => `${participant.personName} ${formatQtyWithUnit(participant.qtyMilli, item.unit)}`)
     .join(' · ');
@@ -145,29 +148,31 @@ function ShoppingItemCard({
         </Pressable>
       </View>
 
-      <Pressable
-        onPress={canEditPeople ? onPressParticipants : undefined}
-        disabled={!canEditPeople || disabled}
-        accessibilityRole={canEditPeople ? 'button' : undefined}
-        accessibilityLabel={
-          canEditPeople ? `${t('shopping.editPeople')}: ${item.name}` : undefined
-        }
-        style={({ pressed }) => [
-          styles.peopleRow,
-          canEditPeople && pressed && !disabled && styles.peopleRowPressed,
-        ]}
-      >
-        <Ionicons name="people-outline" size={16} color={colors.textSecondary} />
-        <Text style={styles.peopleText} numberOfLines={2}>
-          {participantSummary}
-        </Text>
-        {canEditPeople ? (
-          <View style={styles.editPeopleHint}>
-            <Text style={styles.editPeopleLabel}>{t('shopping.editPeople')}</Text>
-            <Ionicons name="chevron-forward" size={15} color={colors.accent} />
-          </View>
-        ) : null}
-      </Pressable>
+      {showParticipants ? (
+        <Pressable
+          onPress={canEditPeople ? onPressParticipants : undefined}
+          disabled={!canEditPeople || disabled}
+          accessibilityRole={canEditPeople ? 'button' : undefined}
+          accessibilityLabel={
+            canEditPeople ? `${t('shopping.editPeople')}: ${item.name}` : undefined
+          }
+          style={({ pressed }) => [
+            styles.peopleRow,
+            canEditPeople && pressed && !disabled && styles.peopleRowPressed,
+          ]}
+        >
+          <Ionicons name="people-outline" size={16} color={colors.textSecondary} />
+          <Text style={styles.peopleText} numberOfLines={2}>
+            {participantSummary}
+          </Text>
+          {canEditPeople ? (
+            <View style={styles.editPeopleHint}>
+              <Text style={styles.editPeopleLabel}>{t('shopping.editPeople')}</Text>
+              <Ionicons name="chevron-forward" size={15} color={colors.accent} />
+            </View>
+          ) : null}
+        </Pressable>
+      ) : null}
     </Card>
   );
 }
@@ -297,6 +302,7 @@ export function ShoppingListScreen({ navigation, route }: Props) {
           <ShoppingItemCard
             item={item}
             candidates={getCandidatesForItem(item, items, people)}
+            showParticipants={people.length > 1}
             disabled={saving}
             onToggle={() => void toggleBought(tripId, item.id, !item.bought)}
             onPressPrice={() => setPriceItemId(item.id)}
@@ -337,6 +343,7 @@ export function ShoppingListScreen({ navigation, route }: Props) {
           />
           <Button
             label={t('shopping.splitPreview')}
+            variant="secondary"
             icon="git-network-outline"
             onPress={() => navigation.navigate('SplitPreview', { tripId })}
             disabled={saving}
@@ -344,6 +351,13 @@ export function ShoppingListScreen({ navigation, route }: Props) {
             style={styles.dockButton}
           />
         </View>
+        <Button
+          label={t('shopping.printSlip')}
+          icon="print-outline"
+          onPress={() => navigation.navigate('SlipPreview', { tripId })}
+          disabled={saving}
+          testID="shopping-print-slip"
+        />
       </BottomDock>
 
       <PriceEntryModal

@@ -48,6 +48,7 @@ export function TripFormScreen({ navigation, route }: Props) {
   const error = useTripStore((state) => state.error);
   const loadTrip = useTripStore((state) => state.loadTrip);
   const createTrip = useTripStore((state) => state.createTrip);
+  const addPerson = useTripStore((state) => state.addPerson);
   const updateTrip = useTripStore((state) => state.updateTrip);
   const deleteTrip = useTripStore((state) => state.deleteTrip);
   const clearError = useTripStore((state) => state.clearError);
@@ -120,6 +121,9 @@ export function TripFormScreen({ navigation, route }: Props) {
 
     const trip = await createTrip({ title: cleanedTitle, date });
     if (trip) {
+      // A market slip starts with "Me" so items can be added immediately.
+      // Shared slips can add or replace people from the slip screen.
+      await addPerson(trip.id, { name: t('paste.me'), phone: null });
       navigation.replace('TripDetail', { tripId: trip.id });
     }
   }, [
@@ -133,6 +137,7 @@ export function TripFormScreen({ navigation, route }: Props) {
     tripId,
     updateTrip,
     createTrip,
+    addPerson,
     navigation,
   ]);
 

@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img alt="184 Jest tests passing" src="https://img.shields.io/badge/jest-184_passing-2EA043?style=flat-square" />
+  <img alt="186 Jest tests passing" src="https://img.shields.io/badge/jest-186_passing-2EA043?style=flat-square" />
   <img alt="TypeScript strict mode" src="https://img.shields.io/badge/typescript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/expo-SDK_58-000020?style=flat-square&logo=expo&logoColor=white" />
   <img alt="On-device OCR" src="https://img.shields.io/badge/OCR-on--device-2DD4BF?style=flat-square" />
@@ -30,11 +30,11 @@
 
 ## ✨ Overview
 
-SlipList replaces the “who bought what and who owes how much” group-chat scramble with one local
-flow: collect requests person by person, merge them into a shopping list, price each line once,
-split to the paisa, and share a clean receipt.
+SlipList is a market slip for your phone: write down what you need, shop it, tick each item off
+with its price, and print the finished slip.
 
-No account. No backend. No telemetry. Every trip and receipt lives in on-device SQLite.
+No account. No backend. No telemetry. Every slip and receipt lives in on-device SQLite, and
+settings are stored locally in a small SQLite key-value table.
 
 | 🧾 Collect | 🧮 Split | 📤 Share |
 |:---|:---|:---|
@@ -100,8 +100,8 @@ Unrecognised lines, headers with no items, and items without quantities are kept
 
 ## 🚀 Quick start
 
-**Requirements:** Node.js LTS + npm. Scan-to-List OCR and persistent settings need a development
-build; everything else works in Expo Go.
+**Requirements:** Node.js LTS + npm. Everything works in Expo Go; Scan-to-List OCR needs a
+development build.
 
 ```bash
 git clone https://github.com/Student-Abhishekkumar/sliplist.git
@@ -110,7 +110,7 @@ npm install
 npx expo start
 ```
 
-For Scan-to-List and MMKV persistence, run a development build:
+For Scan-to-List OCR, run a development build:
 
 ```bash
 npx expo run:android
@@ -118,8 +118,8 @@ npx expo run:android
 npx expo run:ios
 ```
 
-> **Expo Go note:** settings fall back to memory, and scanning shows an “OCR unavailable in this
-> build” notice instead of reading pages.
+> **Expo Go note:** settings and slips both persist in Expo Go. Only scanning shows an “OCR
+> unavailable in this build” notice instead of reading pages.
 
 | Command | Purpose |
 |:---|:---|
@@ -133,7 +133,7 @@ npx expo run:ios
 
 | Check | Result |
 |:---|:---|
-| Jest suite | **13 suites, 184 tests passed** |
+| Jest suite | **14 suites, 186 tests passed** |
 | TypeScript strict typecheck | **Passed** |
 | Expo Doctor | **20/20 checks passed** |
 | Android production bundle export | **Passed** |
@@ -255,7 +255,7 @@ Run `npm install && npm test` first, then keep these rules green:
 
 - **Dark-only** until v3 — all colors flow through `src/theme`.
 - **No floats for stored values** — integer paise and `qty_milli` only.
-- **No direct SQLite/MMKV in screens** — go through stores and repositories.
+- **No direct SQLite/key-value access in screens** — go through stores and repositories.
 - **All UI copy through `t()` / `tCount()`** — add keys to `src/i18n/en.ts`.
 - **Append-only migrations** — never edit shipped migrations in `src/db/migrations.ts`.
 - Before a PR: `npm run typecheck`, `npm test`, `npx expo-doctor`.

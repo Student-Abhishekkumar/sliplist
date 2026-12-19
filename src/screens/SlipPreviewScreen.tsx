@@ -37,7 +37,7 @@ import { readSlipLogoDataUri } from '../utils/slipLogo';
 import { computeTripSplit } from '../utils/split';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'SlipPreview'>;
-type ExportKind = 'pdf' | 'image' | 'whatsapp';
+type ExportKind = 'pdf' | 'image' | 'whatsapp' | 'print';
 
 const AUTOSAVE_DELAY_MS = 650;
 
@@ -400,6 +400,35 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
     }
   }, [buildDocument, prepareExport]);
 
+  const printSlip = useCallback(async () => {
+    if (exportLockRef.current) return;
+    exportLockRef.current = true;
+    setExportError(null);
+    setExporting('print');
+    try {
+      if (!(await prepareExport())) return;
+      const snapshot = fieldsRef.current;
+      const activeDoc = snapshot ? buildDocument(snapshot) : null;
+      if (!activeDoc) {
+        setExportError(t('slip.exportError'));
+        return;
+      }
+      const logoDataUri =
+        !activeDoc.header.hideFlags.logo && activeDoc.header.logoUri
+          ? await readSlipLogoDataUri(activeDoc.header.logoUri)
+          : null;
+      await Print.printAsync({
+        html: renderSlipHtml(activeDoc, { logoDataUri }),
+      });
+    } catch (err) {
+      logWarning('slip.print', err);
+      setExportError(t('slip.exportError'));
+    } finally {
+      exportLockRef.current = false;
+      setExporting(null);
+    }
+  }, [buildDocument, prepareExport]);
+
   const shareReceiptPng = useCallback(
     async (kind: 'image' | 'whatsapp') => {
       if (exportLockRef.current) return;
@@ -598,7 +627,16 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
           />
         </View>
         <Button
+          label={t('slip.printSlip')}
+          icon="print-outline"
+          onPress={() => void printSlip()}
+          loading={exporting === 'print'}
+          disabled={isExporting}
+          testID="slip-print"
+        />
+        <Button
           label={t('slip.shareWhatsApp')}
+          variant="secondary"
           icon="logo-whatsapp"
           onPress={() => void shareReceiptPng('whatsapp')}
           loading={exporting === 'whatsapp'}
