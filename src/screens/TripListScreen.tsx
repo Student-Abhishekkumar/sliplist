@@ -23,7 +23,7 @@ import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import { useTripStore } from '../store/useTripStore';
 import { colors, radius, spacing, textStyles } from '../theme';
-import { formatDisplayDate, todayIso } from '../utils/date';
+import { todayIso } from '../utils/date';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'TripList'>;
 
@@ -56,7 +56,7 @@ export function TripListScreen({ navigation }: Props) {
       const date = todayIso();
       const trip = await createMarketSlip(
         {
-          title: `${t('trips.defaultTitle')} · ${formatDisplayDate(date)}`,
+          title: t('trips.defaultTitle'),
           date,
         },
         t('paste.me'),

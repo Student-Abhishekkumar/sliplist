@@ -4,6 +4,7 @@ import {
   formatShortDate,
   isValidIsoDate,
   parseIsoDate,
+  stripDuplicateDateFromTitle,
   toIsoDate,
   todayIso,
 } from '../date';
@@ -42,6 +43,22 @@ describe('date formatting', () => {
     const date = new Date(2026, 11, 18, 23, 30, 0);
     expect(toIsoDate(date)).toBe('2026-12-18');
     expect(todayIso()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('stripDuplicateDateFromTitle', () => {
+  it('removes the old auto-appended date suffix when it matches the slip date', () => {
+    expect(stripDuplicateDateFromTitle('Market slip · 21 Dec 2026', '2026-12-21')).toBe(
+      'Market slip',
+    );
+  });
+
+  it('keeps custom titles and mismatched dates untouched', () => {
+    expect(stripDuplicateDateFromTitle('Sunday market', '2026-12-21')).toBe('Sunday market');
+    expect(stripDuplicateDateFromTitle('Diwali · 20 Dec 2026', '2026-12-21')).toBe(
+      'Diwali · 20 Dec 2026',
+    );
+    expect(stripDuplicateDateFromTitle(' · 21 Dec 2026', '2026-12-21')).toBe(' · 21 Dec 2026');
   });
 });
 
