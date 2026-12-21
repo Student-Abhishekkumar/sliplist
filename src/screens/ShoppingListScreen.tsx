@@ -809,73 +809,75 @@ export function ShoppingListScreen({ navigation, route }: Props) {
       />
 
       <ContentContainer style={styles.quickAddWrap}>
-        <View style={styles.quickAddRow}>
-          <View style={styles.quickAddInputWrap}>
-            <Ionicons name="add-circle-outline" size={20} color={colors.structure} />
-            <TextInput
-              ref={addInputRef}
-              value={newItemName}
-              onChangeText={(value) => {
-                setNewItemName(value);
-                if (addError) setAddError(null);
-              }}
-              placeholder={t('shopping.addPlaceholder')}
-              placeholderTextColor={colors.textMuted}
-              style={styles.quickAddInput}
-              selectionColor={colors.accent}
-              cursorColor={colors.accent}
-              autoCapitalize="words"
-              autoCorrect={false}
-              maxLength={80}
-              returnKeyType="done"
-              blurOnSubmit={false}
-              onSubmitEditing={() => void handleQuickAdd()}
-              accessibilityLabel={t('shopping.addLabel')}
+        <View style={styles.addBox}>
+          <View style={styles.quickAddRow}>
+            <View style={styles.quickAddInputWrap}>
+              <Ionicons name="add-circle-outline" size={20} color={colors.structure} />
+              <TextInput
+                ref={addInputRef}
+                value={newItemName}
+                onChangeText={(value) => {
+                  setNewItemName(value);
+                  if (addError) setAddError(null);
+                }}
+                placeholder={t('shopping.addPlaceholder')}
+                placeholderTextColor={colors.textMuted}
+                style={styles.quickAddInput}
+                selectionColor={colors.accent}
+                cursorColor={colors.accent}
+                autoCapitalize="words"
+                autoCorrect={false}
+                maxLength={80}
+                returnKeyType="done"
+                blurOnSubmit={false}
+                onSubmitEditing={() => void handleQuickAdd()}
+                accessibilityLabel={t('shopping.addLabel')}
+                accessibilityHint={t('shopping.addHint')}
+              />
+            </View>
+            <Button
+              label={t('shopping.addButton')}
+              icon="add"
+              onPress={() => void handleQuickAdd()}
+              loading={adding}
+              disabled={adding}
+              fullWidth={false}
+              style={styles.quickAddButton}
+              testID="shopping-quick-add"
             />
           </View>
-          <Button
-            label={t('shopping.addButton')}
-            icon="add"
-            onPress={() => void handleQuickAdd()}
-            loading={adding}
-            disabled={adding}
-            fullWidth={false}
-            style={styles.quickAddButton}
-            testID="shopping-quick-add"
-          />
+
+          <View style={styles.toolsStrip}>
+            <ToolButton
+              icon="clipboard-outline"
+              label={t('shopping.pasteAction')}
+              onPress={() => void handlePaste()}
+              loading={pasting}
+              testID="shopping-paste"
+            />
+            <View style={styles.toolDivider} />
+            <ToolButton
+              icon="scan-outline"
+              label={t('shopping.scanAction')}
+              onPress={handleScan}
+              testID="shopping-scan"
+            />
+            <View style={styles.toolDivider} />
+            <ToolButton
+              icon="mic-outline"
+              label={t('shopping.voiceAction')}
+              onPress={() => setVoiceOpen(true)}
+              testID="shopping-voice"
+            />
+          </View>
         </View>
+
         {addError ? (
           <Text style={styles.addError} accessibilityLiveRegion="polite">
             {addError}
           </Text>
-        ) : (
-          <Text style={styles.addHint}>{t('shopping.addHint')}</Text>
-        )}
-      </ContentContainer>
+        ) : null}
 
-      <ContentContainer style={styles.toolsWrap}>
-        <Text style={styles.toolsLabel}>{t('shopping.toolsLabel')}</Text>
-        <View style={styles.toolsRow}>
-          <ToolButton
-            icon="clipboard-outline"
-            label={t('shopping.pasteAction')}
-            onPress={() => void handlePaste()}
-            loading={pasting}
-            testID="shopping-paste"
-          />
-          <ToolButton
-            icon="scan-outline"
-            label={t('shopping.scanAction')}
-            onPress={handleScan}
-            testID="shopping-scan"
-          />
-          <ToolButton
-            icon="mic-outline"
-            label={t('shopping.voiceAction')}
-            onPress={() => setVoiceOpen(true)}
-            testID="shopping-voice"
-          />
-        </View>
         {actionNotice ? (
           <View
             style={[
@@ -1058,21 +1060,10 @@ const styles = StyleSheet.create({
   },
   quickAddWrap: {
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.sm,
     gap: spacing.xs,
   },
-  quickAddRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  quickAddInputWrap: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+  addBox: {
     backgroundColor: colors.surface,
     borderWidth: 2,
     borderColor: colors.border,
@@ -1081,13 +1072,27 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: colors.divider,
     borderRadius: radius.md,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.sm,
     shadowColor: colors.shadow,
     shadowOpacity: 0.22,
     shadowRadius: 0,
     shadowOffset: { width: 2, height: 2 },
     elevation: 2,
+  },
+  quickAddRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs + 2,
+  },
+  quickAddInputWrap: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingLeft: spacing.xs + 2,
   },
   quickAddInput: {
     flex: 1,
@@ -1105,65 +1110,50 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     marginLeft: spacing.xs,
+    marginTop: 2,
   },
-  addHint: {
-    ...textStyles.caption,
-    color: colors.textMuted,
-    marginLeft: spacing.xs,
-  },
-  toolsWrap: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-    gap: spacing.xs,
-  },
-  toolsLabel: {
-    ...textStyles.caption,
-    maxWidth: '100%',
-    flexShrink: 1,
-    color: colors.structure,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    marginLeft: spacing.xs,
-  },
-  toolsRow: {
+  toolsStrip: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    alignItems: 'stretch',
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    backgroundColor: colors.surfaceHigh,
+    borderBottomLeftRadius: radius.md - 2,
+    borderBottomRightRadius: radius.md - 2,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+  },
+  toolDivider: {
+    width: 1,
+    backgroundColor: colors.divider,
+    marginVertical: spacing.sm,
   },
   toolButton: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 44,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
+    gap: spacing.xs + 1,
     paddingHorizontal: spacing.xs,
-    borderRadius: radius.md,
-    borderWidth: 2,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.18,
-    shadowRadius: 0,
-    shadowOffset: { width: 2, height: 2 },
-    elevation: 2,
+    borderRadius: radius.sm,
   },
   toolButtonPressed: {
     backgroundColor: colors.surfacePressed,
     opacity: states.pressedOpacity,
-    transform: [{ scale: states.pressedScale }],
   },
   toolButtonFocused: {
     outlineWidth: states.focusRingWidth,
     outlineColor: states.focusRingColor,
     outlineStyle: 'solid',
-    outlineOffset: states.focusRingOffset,
+    outlineOffset: -2,
   },
   toolButtonLabel: {
     flexShrink: 1,
     minWidth: 0,
-    color: colors.textPrimary,
-    fontSize: 14,
+    color: colors.structure,
+    fontSize: 13,
     fontWeight: '700',
   },
   actionNotice: {

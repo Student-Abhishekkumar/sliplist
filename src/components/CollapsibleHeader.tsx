@@ -1,5 +1,5 @@
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
@@ -30,7 +30,6 @@ export interface CollapsibleHeaderControl {
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   height: number;
   visible: Animated.Value;
-  hidden: boolean;
   onHeaderLayout: (event: LayoutChangeEvent) => void;
 }
 
@@ -47,19 +46,20 @@ export function useCollapsibleHeader(): CollapsibleHeaderControl {
   const hideGuardUntilRef = useRef(0);
   const heightRef = useRef(0);
   const [height, setHeight] = useState(0);
-  const [hidden, setHiddenState] = useState(false);
 
   const setHidden = useCallback(
     (hide: boolean) => {
       if (hiddenRef.current === hide) return;
       hiddenRef.current = hide;
-      setHiddenState(hide);
       if (hide) hideGuardUntilRef.current = Date.now() + HIDE_GUARD_MS;
       Animated.timing(visible, {
         toValue: hide ? 0 : 1,
-        duration: hide ? 180 : 200,
+        duration: hide ? 160 : 190,
         easing: hide ? Easing.out(Easing.quad) : Easing.out(Easing.cubic),
         useNativeDriver: false,
+        // Don't hold an InteractionManager handle: that makes FlatList delay
+        // row work and adds visible jank while the header slides.
+        isInteraction: false,
       }).start();
     },
     [visible],
@@ -116,7 +116,7 @@ export function useCollapsibleHeader(): CollapsibleHeaderControl {
     }
   }, []);
 
-  return { onScroll, height, visible, hidden, onHeaderLayout };
+  return { onScroll, height, visible, onHeaderLayout };
 }
 
 interface CollapsibleHeaderProps {
@@ -138,7 +138,24 @@ export function CollapsibleHeader({
   right,
   control,
 }: CollapsibleHeaderProps) {
-  const { height, visible, hidden, onHeaderLayout } = control;
+  const { height, visible, onHeaderLayout } = control;
+  const [hidden, setHidden] = useState(false);
+  const hiddenRef = useRef(false);
+
+  // Track the animation on the header only (not the whole screen) so hiding
+  // and showing never re-renders the list. Touch/a11y blocking flips once the
+  // header has finished collapsing or starts revealing.
+  useEffect(() => {
+    const id = visible.addListener(({ value }) => {
+      const next = value < 0.02;
+      if (next !== hiddenRef.current) {
+        hiddenRef.current = next;
+        setHidden(next);
+      }
+    });
+    return () => visible.removeListener(id);
+  }, [visible]);
+
   const measured = height > 0;
   return (
     <ContentContainer>
