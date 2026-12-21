@@ -1,13 +1,20 @@
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
-  Animated,
-  Easing,
   StyleSheet,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { ContentContainer } from './Screen';
 import { ScreenHeader } from './ScreenHeader';
 
@@ -29,7 +36,7 @@ const HIDE_GUARD_MS = 300;
 export interface CollapsibleHeaderControl {
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   height: number;
-  visible: Animated.Value;
+  progress: SharedValue<number>;
   onHeaderLayout: (event: LayoutChangeEvent) => void;
 }
 
@@ -37,9 +44,12 @@ export interface CollapsibleHeaderControl {
  * Hide-on-scroll-down / reveal-on-scroll-up state for a screen's top navbar.
  * Pair with `<CollapsibleHeader />` and wire `onScroll` + `scrollEventThrottle={16}`
  * on the screen's FlatList or ScrollView.
+ *
+ * The slide/collapse runs on the UI thread via Reanimated so scrolling down
+ * never waits on JS-thread layout updates.
  */
 export function useCollapsibleHeader(): CollapsibleHeaderControl {
-  const visible = useRef(new Animated.Value(1)).current;
+  const progress = useSharedValue(1);
   const hiddenRef = useRef(false);
   const lastOffsetRef = useRef(0);
   const downAccumRef = useRef(0);
@@ -52,17 +62,12 @@ export function useCollapsibleHeader(): CollapsibleHeaderControl {
       if (hiddenRef.current === hide) return;
       hiddenRef.current = hide;
       if (hide) hideGuardUntilRef.current = Date.now() + HIDE_GUARD_MS;
-      Animated.timing(visible, {
-        toValue: hide ? 0 : 1,
-        duration: hide ? 160 : 190,
+      progress.value = withTiming(hide ? 0 : 1, {
+        duration: hide ? 170 : 200,
         easing: hide ? Easing.out(Easing.quad) : Easing.out(Easing.cubic),
-        useNativeDriver: false,
-        // Don't hold an InteractionManager handle: that makes FlatList delay
-        // row work and adds visible jank while the header slides.
-        isInteraction: false,
-      }).start();
+      });
     },
-    [visible],
+    [progress],
   );
 
   // Never leave a screen focused with its navbar stuck out of view (e.g. after
@@ -70,9 +75,10 @@ export function useCollapsibleHeader(): CollapsibleHeaderControl {
   useFocusEffect(
     useCallback(() => {
       downAccumRef.current = 0;
-      setHidden(false);
+      hiddenRef.current = false;
+      progress.value = 1;
       return undefined;
-    }, [setHidden]),
+    }, [progress]),
   );
 
   const onScroll = useCallback(
@@ -116,7 +122,7 @@ export function useCollapsibleHeader(): CollapsibleHeaderControl {
     }
   }, []);
 
-  return { onScroll, height, visible, onHeaderLayout };
+  return { onScroll, height, progress, onHeaderLayout };
 }
 
 interface CollapsibleHeaderProps {
@@ -138,58 +144,38 @@ export function CollapsibleHeader({
   right,
   control,
 }: CollapsibleHeaderProps) {
-  const { height, visible, onHeaderLayout } = control;
+  const { height, progress, onHeaderLayout } = control;
   const [hidden, setHidden] = useState(false);
-  const hiddenRef = useRef(false);
 
-  // Track the animation on the header only (not the whole screen) so hiding
-  // and showing never re-renders the list. Touch/a11y blocking flips once the
-  // header has finished collapsing or starts revealing.
-  useEffect(() => {
-    const id = visible.addListener(({ value }) => {
-      const next = value < 0.02;
-      if (next !== hiddenRef.current) {
-        hiddenRef.current = next;
-        setHidden(next);
+  // Flip touch/a11y blocking on the header only (never the list) once the
+  // collapse has finished or the reveal has started.
+  useAnimatedReaction(
+    () => progress.value < 0.02,
+    (isHidden, previous) => {
+      if (isHidden !== previous) {
+        runOnJS(setHidden)(isHidden);
       }
-    });
-    return () => visible.removeListener(id);
-  }, [visible]);
+    },
+  );
 
-  const measured = height > 0;
+  const clipStyle = useAnimatedStyle(() => {
+    if (height <= 0) return {};
+    return { height: progress.value * height };
+  });
+
+  const innerStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: height > 0 ? -(1 - progress.value) * height : 0 }],
+  }));
+
   return (
     <ContentContainer>
       <Animated.View
         pointerEvents={hidden ? 'none' : 'auto'}
         accessibilityElementsHidden={hidden}
         importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
-        style={[
-          styles.clip,
-          measured && {
-            height: visible.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, height],
-            }),
-          },
-        ]}
+        style={[styles.clip, clipStyle]}
       >
-        <Animated.View
-          onLayout={onHeaderLayout}
-          style={
-            measured
-              ? {
-                  transform: [
-                    {
-                      translateY: visible.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [-height, 0],
-                      }),
-                    },
-                  ],
-                }
-              : undefined
-          }
-        >
+        <Animated.View onLayout={onHeaderLayout} style={innerStyle}>
           <ScreenHeader title={title} subtitle={subtitle} onBack={onBack} right={right} />
         </Animated.View>
       </Animated.View>

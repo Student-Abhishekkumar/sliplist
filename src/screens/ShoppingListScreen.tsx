@@ -553,6 +553,7 @@ export function ShoppingListScreen({ navigation, route }: Props) {
   const [addError, setAddError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [pasting, setPasting] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null);
   const addInputRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -835,6 +836,25 @@ export function ShoppingListScreen({ navigation, route }: Props) {
                 accessibilityHint={t('shopping.addHint')}
               />
             </View>
+            <Pressable
+              onPress={() => setToolsOpen((open) => !open)}
+              accessibilityRole="button"
+              accessibilityLabel={t('shopping.toolsToggle')}
+              accessibilityState={{ expanded: toolsOpen }}
+              hitSlop={4}
+              testID="shopping-tools-toggle"
+              style={({ pressed }) => [
+                styles.toolsToggle,
+                toolsOpen && styles.toolsToggleOpen,
+                pressed && styles.toolsTogglePressed,
+              ]}
+            >
+              <Ionicons
+                name={toolsOpen ? 'chevron-up' : 'chevron-down'}
+                size={20}
+                color={toolsOpen ? colors.onAccent : colors.structure}
+              />
+            </Pressable>
             <Button
               label={t('shopping.addButton')}
               icon="add"
@@ -847,29 +867,31 @@ export function ShoppingListScreen({ navigation, route }: Props) {
             />
           </View>
 
-          <View style={styles.toolsStrip}>
-            <ToolButton
-              icon="clipboard-outline"
-              label={t('shopping.pasteAction')}
-              onPress={() => void handlePaste()}
-              loading={pasting}
-              testID="shopping-paste"
-            />
-            <View style={styles.toolDivider} />
-            <ToolButton
-              icon="scan-outline"
-              label={t('shopping.scanAction')}
-              onPress={handleScan}
-              testID="shopping-scan"
-            />
-            <View style={styles.toolDivider} />
-            <ToolButton
-              icon="mic-outline"
-              label={t('shopping.voiceAction')}
-              onPress={() => setVoiceOpen(true)}
-              testID="shopping-voice"
-            />
-          </View>
+          {toolsOpen ? (
+            <View style={styles.toolsStrip}>
+              <ToolButton
+                icon="clipboard-outline"
+                label={t('shopping.pasteAction')}
+                onPress={() => void handlePaste()}
+                loading={pasting}
+                testID="shopping-paste"
+              />
+              <View style={styles.toolDivider} />
+              <ToolButton
+                icon="scan-outline"
+                label={t('shopping.scanAction')}
+                onPress={handleScan}
+                testID="shopping-scan"
+              />
+              <View style={styles.toolDivider} />
+              <ToolButton
+                icon="mic-outline"
+                label={t('shopping.voiceAction')}
+                onPress={() => setVoiceOpen(true)}
+                testID="shopping-voice"
+              />
+            </View>
+          ) : null}
         </View>
 
         {addError ? (
@@ -934,7 +956,11 @@ export function ShoppingListScreen({ navigation, route }: Props) {
         ]}
         showsVerticalScrollIndicator={false}
         onScroll={header.onScroll}
-        scrollEventThrottle={16}
+        scrollEventThrottle={32}
+        initialNumToRender={8}
+        maxToRenderPerBatch={5}
+        updateCellsBatchingPeriod={50}
+        windowSize={7}
         renderItem={({ item }) => {
           const itemIds = item.participants.flatMap((participant) => participant.itemIds);
           const firstParticipant = item.participants[0];
@@ -1104,6 +1130,24 @@ const styles = StyleSheet.create({
   },
   quickAddButton: {
     paddingHorizontal: spacing.md,
+  },
+  toolsToggle: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.structureMuted,
+    borderWidth: 1.5,
+    borderColor: colors.structureBorder,
+  },
+  toolsToggleOpen: {
+    backgroundColor: colors.structure,
+    borderColor: colors.structure,
+  },
+  toolsTogglePressed: {
+    opacity: states.pressedOpacity,
+    transform: [{ scale: states.pressedScale }],
   },
   addError: {
     color: colors.danger,

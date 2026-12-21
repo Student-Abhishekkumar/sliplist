@@ -309,6 +309,7 @@ export const en = {
   'shopping.deleteItemMessage': '"{name}" will be removed from the slip and the total will update.',
   'shopping.itemDeleted': 'Deleted "{name}".',
   'shopping.toolsLabel': 'Add a whole list',
+  'shopping.toolsToggle': 'Paste, scan or voice',
   'shopping.pasteAction': 'Paste',
   'shopping.scanAction': 'Scan',
   'shopping.voiceAction': 'Voice',
