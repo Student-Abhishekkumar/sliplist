@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img alt="207 Jest tests passing" src="https://img.shields.io/badge/jest-207_passing-2EA043?style=flat-square" />
+  <img alt="210 Jest tests passing" src="https://img.shields.io/badge/jest-210_passing-2EA043?style=flat-square" />
   <img alt="TypeScript strict mode" src="https://img.shields.io/badge/typescript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/expo-SDK_58-000020?style=flat-square&logo=expo&logoColor=white" />
   <img alt="Anime-pop UI" src="https://img.shields.io/badge/UI-anime_pop-FF3D7F?style=flat-square" />
@@ -78,9 +78,9 @@ flowchart LR
 - **One-screen market slip** — tap **New slip** to open today’s slip, type items straight into the
   list, tick each one as you shop, and type the price right beside it. Typed prices stay visible,
   save live after a short pause (or on blur), and update the total as you go.
-- **Paste anywhere on the slip** — item lines like `Rice - 2 kg`, `Rice-2kg`, and longer bare
-  product names stay items instead of becoming person/category headers, and every recognized item
-  is kept in the preview before saving.
+- **Paste anywhere on the slip** - item lines like `Rice - 2 kg`, `Rice-2kg`, bare product lists
+  without quantities, and longer product names stay items instead of becoming person/category
+  headers, and every recognized item is kept in the preview before saving.
 - **Paste / Scan / Voice on the workspace** — labelled buttons sit right above the item list. Paste
   reads the clipboard and adds a clean list directly (unclear lines open Paste for review); Scan
   opens multi-page OCR capture; Voice opens speech-to-list with an editable transcript and parsed
@@ -171,7 +171,7 @@ npx expo run:ios
 
 | Check | Result |
 |:---|:---|
-| Jest suite | **16 suites, 207 tests passed** |
+| Jest suite | **16 suites, 210 tests passed** |
 | TypeScript strict typecheck | **Passed** |
 | Expo Doctor | **20/20 checks passed** |
 | Android production bundle export | **Passed** |

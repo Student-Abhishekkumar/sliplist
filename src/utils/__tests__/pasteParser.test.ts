@@ -340,6 +340,43 @@ describe('parsePastedList — product lines and long names', () => {
     ]);
   });
 
+  it('parses a list of products pasted with no quantities into one unnamed person', () => {
+    const result = parsePastedList(['Rice', 'Milk', 'Oil', 'Toor dal'].join('\n'));
+
+    expect(result.unassigned).toEqual([]);
+    expect(result.people.map((person) => person.name)).toEqual(['Me']);
+    expect(itemsOf(result, 'Me').map((entry) => [entry.name, entry.qtyMilli, entry.unit])).toEqual([
+      ['Rice', 1000, 'piece'],
+      ['Milk', 1000, 'piece'],
+      ['Oil', 1000, 'piece'],
+      ['Toor dal', 1000, 'piece'],
+    ]);
+    expect(itemsOf(result, 'Me').every((entry) => entry.confidence === 'low')).toBe(true);
+  });
+
+  it('does not turn a bare product into a header in a mixed bare and quantity list', () => {
+    const result = parsePastedList(['Rice', 'Milk', '2 kg atta', 'Oil', '1 L water'].join('\n'));
+
+    expect(result.unassigned).toEqual([]);
+    expect(result.people.map((person) => person.name)).toEqual(['Me']);
+    expect(itemsOf(result, 'Me').map((entry) => [entry.name, entry.qtyMilli, entry.unit])).toEqual([
+      ['Rice', 1000, 'piece'],
+      ['Milk', 1000, 'piece'],
+      ['atta', 2000, 'kg'],
+      ['Oil', 1000, 'piece'],
+      ['water', 1000, 'L'],
+    ]);
+  });
+
+  it('still accepts a known person header followed by items without quantities', () => {
+    const result = parsePastedList(['Rahul', 'Rice', 'Milk'].join('\n'), {
+      knownPeople: ['Rahul'],
+    });
+
+    expect(result.people.map((person) => person.name)).toEqual(['Rahul']);
+    expect(itemsOf(result, 'Rahul').map((entry) => entry.name)).toEqual(['Rice', 'Milk']);
+  });
+
   it('accepts longer bare item names instead of dropping them', () => {
     const result = parsePastedList('Rahul: Aloo bhujia namkeen pack');
 

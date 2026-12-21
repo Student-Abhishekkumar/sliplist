@@ -867,8 +867,11 @@ function detectHeader(
     isTitleCaseStandaloneName(line) &&
     (allowStandaloneHeader || knownPeople.has(normalizeName(line)))
   ) {
+    const known = knownPeople.has(normalizeName(line));
+    const inCatalog = catalog !== null && catalog.hasExact(line);
     const nextClean = stripLineBullet(foldDevanagariDigits(nextLine));
     if (
+      (!inCatalog || known) &&
       nextClean !== '' &&
       !nextClean.endsWith(':') &&
       !KE_LIYE_RE.test(nextClean) &&
@@ -876,8 +879,10 @@ function detectHeader(
       !PLAIN_WHATSAPP_RE.test(nextClean)
     ) {
       const nextItem = parseItemSegment(nextClean, defaultUnit, catalog);
-      const known = knownPeople.has(normalizeName(line));
-      if (nextItem.ok || known) {
+      // Only a known person or a following item with an explicit quantity/unit
+      // makes a bare title-case line a header. Otherwise product lists without
+      // quantities (Rice / Milk / Oil) would turn products into people.
+      if (known || (nextItem.ok && nextItem.confidence === 'high')) {
         const name = validatePersonName(line);
         if (name !== null) {
           return { name, remainder: '', headerLine: originalLine };
@@ -953,12 +958,23 @@ export function parsePastedList(
   }
 
   // Standalone title-case lines are only treated as person headers when the
-  // paste actually starts in that format (or the line is a known person).
-  // Otherwise a product such as "Oil" on its own line before another item
-  // would be mistaken for a category/person name.
+  // paste starts with a standalone name followed by an explicit-quantity item
+  // (or the line is a known person). Otherwise a list of bare products
+  // ("Rice / Milk / Oil") would turn product names into people.
   const firstParsedLine = lines[0]?.parsed ?? '';
+  const secondParsedLine = lines[1]?.parsed ?? null;
+  const firstIsKnownPerson =
+    firstParsedLine !== '' && knownPeople.has(normalizeName(firstParsedLine));
+  const secondParsesExplicitItem =
+    secondParsedLine !== null &&
+    (() => {
+      const parsed = parseItemSegment(secondParsedLine, defaultUnit, catalog);
+      return parsed.ok && parsed.confidence === 'high';
+    })();
   const allowStandaloneHeader =
-    firstParsedLine !== '' && isTitleCaseStandaloneName(firstParsedLine);
+    firstParsedLine !== '' &&
+    isTitleCaseStandaloneName(firstParsedLine) &&
+    (firstIsKnownPerson || secondParsesExplicitItem);
 
   let currentPerson: PersonAccumulator | null = null;
   let pendingHeader: PendingHeader | null = null;
