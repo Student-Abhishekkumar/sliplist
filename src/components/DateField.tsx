@@ -46,7 +46,9 @@ export function DateField({ label, value, onChange, error }: DateFieldProps) {
         ]}
       >
         <Ionicons name="calendar-outline" size={20} color={colors.accent} />
-        <Text style={styles.value}>{formatDisplayDate(value)}</Text>
+        <Text style={styles.value} numberOfLines={1}>
+          {formatDisplayDate(value)}
+        </Text>
         <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
       </Pressable>
       {hasError && error ? <Text style={styles.error}>{error}</Text> : null}
@@ -113,7 +115,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   field: {
-    minHeight: 52,
+    minHeight: 48,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -132,8 +134,9 @@ const styles = StyleSheet.create({
   },
   value: {
     flex: 1,
+    minWidth: 0,
     color: colors.textPrimary,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
   },
   error: {
@@ -164,8 +167,10 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   sheetTitle: {
+    flex: 1,
+    minWidth: 0,
     color: colors.textPrimary,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
   },
   sheetDone: {

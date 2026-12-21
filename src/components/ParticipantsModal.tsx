@@ -100,7 +100,7 @@ export function ParticipantsModal({
                 ) : null}
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.name} numberOfLines={1}>
+                <Text style={styles.name} numberOfLines={2}>
                   {candidate.personName}
                 </Text>
                 <Text style={styles.qty}>
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
   },
   row: {
-    minHeight: 60,
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
@@ -173,6 +173,7 @@ const styles = StyleSheet.create({
   },
   rowText: {
     flex: 1,
+    minWidth: 0,
   },
   name: {
     ...textStyles.bodyStrong,

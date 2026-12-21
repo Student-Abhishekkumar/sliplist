@@ -40,7 +40,7 @@ export function PersonCard({
           <Text style={styles.avatarText}>{getInitials(person.name)}</Text>
         </View>
         <View style={styles.headerText}>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text style={styles.name} numberOfLines={2}>
             {person.name}
           </Text>
           <Text style={styles.meta} numberOfLines={1}>
@@ -107,7 +107,9 @@ export function PersonCard({
         style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
       >
         <Ionicons name="add-circle-outline" size={20} color={colors.accent} />
-        <Text style={styles.addLabel}>{t('personCard.addItem')}</Text>
+        <Text style={styles.addLabel} numberOfLines={1}>
+          {t('personCard.addItem')}
+        </Text>
       </Pressable>
     </Card>
   );
@@ -115,7 +117,7 @@ export function PersonCard({
 
 const styles = StyleSheet.create({
   card: {
-    padding: spacing.lg,
+    padding: spacing.md + 2,
     gap: spacing.md,
   },
   header: {
@@ -124,8 +126,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   avatar: {
-    width: 44,
-    height: 44,
+    flexShrink: 0,
+    width: 40,
+    height: 40,
     borderRadius: radius.pill,
     backgroundColor: notebook.highlight,
     borderWidth: 1.5,
@@ -135,11 +138,12 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     color: colors.accent,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
   },
   headerText: {
     flex: 1,
+    minWidth: 0,
     marginRight: spacing.xs,
   },
   name: {
@@ -166,10 +170,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   itemRow: {
-    minHeight: 56,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
     paddingLeft: spacing.xs,
     paddingRight: 0,
     paddingVertical: spacing.xs,
@@ -198,6 +202,7 @@ const styles = StyleSheet.create({
   },
   itemText: {
     flex: 1,
+    minWidth: 0,
   },
   itemName: {
     ...textStyles.bodyStrong,
@@ -208,13 +213,15 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   qty: {
+    flexShrink: 0,
     color: colors.textSecondary,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   addButton: {
     minHeight: 48,
+    paddingHorizontal: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderColor: colors.accentBorder,
@@ -230,8 +237,9 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.99 }],
   },
   addLabel: {
+    flexShrink: 1,
     color: colors.accent,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
   },
 });

@@ -170,7 +170,7 @@ export function SplitPreviewScreen({ navigation, route }: Props) {
                       <Text style={styles.avatarText}>{getInitials(person.personName)}</Text>
                     </View>
                     <View style={styles.personNameWrap}>
-                      <Text style={styles.personName} numberOfLines={1}>
+                      <Text style={styles.personName} numberOfLines={2}>
                         {person.personName}
                       </Text>
                     </View>
@@ -195,7 +195,7 @@ export function SplitPreviewScreen({ navigation, route }: Props) {
                           style={styles.lineRow}
                         >
                           <View style={styles.lineText}>
-                            <Text style={styles.lineName} numberOfLines={1}>
+                            <Text style={styles.lineName} numberOfLines={2}>
                               {line.name}
                             </Text>
                             <Text style={styles.lineQty}>{formatLineQty(line)}</Text>
@@ -331,8 +331,10 @@ const styles = StyleSheet.create({
   summaryLabel: {
     ...textStyles.secondary,
     flex: 1,
+    minWidth: 0,
   },
   summaryValue: {
+    flexShrink: 0,
     color: colors.textPrimary,
     fontSize: 15,
     fontWeight: '600',
@@ -446,6 +448,7 @@ const styles = StyleSheet.create({
   },
   lineText: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   lineName: {
@@ -456,6 +459,7 @@ const styles = StyleSheet.create({
     ...textStyles.caption,
   },
   lineAmount: {
+    flexShrink: 0,
     color: colors.textPrimary,
     fontSize: 15,
     fontWeight: '600',
@@ -475,10 +479,11 @@ const styles = StyleSheet.create({
     minHeight: 24,
   },
   breakdownLabel: {
+    flex: 1,
+    minWidth: 0,
     color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '500',
-    flex: 1,
   },
   breakdownLabelStrong: {
     color: colors.textPrimary,
@@ -487,6 +492,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   breakdownValue: {
+    flexShrink: 0,
     color: colors.textSecondary,
     fontSize: 14,
     fontWeight: '600',

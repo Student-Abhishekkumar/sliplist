@@ -44,6 +44,9 @@ export const en = {
   'trips.itemCount_other': '{count} items',
   'trips.statusOpen': 'Active',
   'trips.statusCompleted': 'Completed',
+  'trips.summaryActive': 'Active',
+  'trips.summaryItems': 'Items',
+  'trips.summarySlips': 'Slips',
 
   'history.title': 'Past slips',
   'history.searchPlaceholder': 'Search person, item, or date',

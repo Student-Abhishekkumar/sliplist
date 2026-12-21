@@ -45,7 +45,7 @@ export function PasteUnassignedCard({ entries, heading, hint }: PasteUnassignedC
             key={`${entry.sourceLine}-${entry.reason}-${index}`}
             style={[styles.unassignedRow, index > 0 && styles.rowDivider]}
           >
-            <Text style={styles.unassignedText} numberOfLines={3}>
+            <Text style={styles.unassignedText} numberOfLines={4}>
               {entry.text}
             </Text>
             <Text style={styles.unassignedReason}>{t(unassignedReasonKey(entry.reason))}</Text>
@@ -74,12 +74,10 @@ export function PastePreview({ parsed }: PastePreviewProps) {
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{getInitials(person.name)}</Text>
             </View>
-            <Text style={styles.personName} numberOfLines={1}>
+            <Text style={styles.personName} numberOfLines={2}>
               {person.name}
             </Text>
-            <Text style={styles.personCount}>
-              {tCount('paste.itemsCount', person.items.length)}
-            </Text>
+            <Text style={styles.personCount}>{tCount('paste.itemsCount', person.items.length)}</Text>
           </View>
 
           <View style={styles.items}>
@@ -128,7 +126,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   personCard: {
-    padding: spacing.lg,
+    padding: spacing.md + 2,
     gap: spacing.md,
   },
   personHeader: {
@@ -137,8 +135,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   avatar: {
-    width: 40,
-    height: 40,
+    flexShrink: 0,
+    width: 38,
+    height: 38,
     borderRadius: radius.pill,
     backgroundColor: notebook.highlight,
     borderWidth: 1.5,
@@ -153,9 +152,13 @@ const styles = StyleSheet.create({
   },
   personName: {
     flex: 1,
+    minWidth: 0,
     ...textStyles.heading,
+    fontSize: 17,
+    lineHeight: 22,
   },
   personCount: {
+    flexShrink: 0,
     ...textStyles.caption,
     color: colors.textSecondary,
   },
@@ -189,6 +192,7 @@ const styles = StyleSheet.create({
   },
   itemMain: {
     flex: 1,
+    minWidth: 0,
     gap: spacing.xs,
   },
   itemName: {
@@ -206,16 +210,17 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   qty: {
+    flexShrink: 0,
     color: colors.textPrimary,
     backgroundColor: notebook.highlight,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.pill,
     overflow: 'hidden',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs + 2,
     paddingVertical: 2,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 17,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     marginLeft: spacing.xs,
@@ -231,6 +236,7 @@ const styles = StyleSheet.create({
   unassignedHeading: {
     ...textStyles.bodyStrong,
     flex: 1,
+    minWidth: 0,
     color: colors.warning,
   },
   unassignedList: {

@@ -412,7 +412,7 @@ export function ScanListScreen({ navigation, route }: Props) {
                         accessibilityLabel={t('scan.pageImageLabel', { number: index + 1 })}
                       />
                       <View style={styles.pageInfo}>
-                        <Text style={styles.pageTitle} numberOfLines={1}>
+                        <Text style={styles.pageTitle} numberOfLines={2}>
                           {t('scan.pageLabel', { number: index + 1 })}
                         </Text>
                         <Text style={styles.pageSource} numberOfLines={1}>

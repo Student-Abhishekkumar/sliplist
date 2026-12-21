@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   field: {
-    minHeight: 52,
+    minHeight: 48,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   timeField: {
-    minWidth: 112,
+    minWidth: 100,
   },
   fieldPressed: {
     backgroundColor: colors.backgroundElevated,
@@ -223,6 +223,7 @@ const styles = StyleSheet.create({
   },
   value: {
     flexShrink: 1,
+    minWidth: 0,
     color: colors.textPrimary,
     fontSize: 15,
     fontWeight: '600',
@@ -255,8 +256,10 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   sheetTitle: {
+    flex: 1,
+    minWidth: 0,
     color: colors.textPrimary,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
   },
   sheetDone: {

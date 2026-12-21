@@ -48,12 +48,13 @@ export function EmptyState({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xxxl,
+    width: '100%',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xxl,
   },
   iconWrap: {
-    width: 72,
-    height: 72,
+    width: 64,
+    height: 64,
     borderRadius: radius.pill,
     backgroundColor: colors.accentMuted,
     borderWidth: 1.5,
@@ -61,19 +62,20 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   title: {
     ...textStyles.heading,
     textAlign: 'center',
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs + 2,
+    maxWidth: '100%',
   },
   message: {
     ...textStyles.secondary,
     textAlign: 'center',
-    maxWidth: 300,
+    maxWidth: 320,
   },
   action: {
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
   },
 });

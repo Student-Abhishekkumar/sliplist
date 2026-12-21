@@ -41,22 +41,27 @@ export function Badge({ label, tone = 'neutral' }: BadgeProps) {
         { backgroundColor: toneStyle.backgroundColor, borderColor: toneStyle.borderColor },
       ]}
     >
-      <Text style={[styles.label, { color: toneStyle.color }]}>{label}</Text>
+      <Text style={[styles.label, { color: toneStyle.color }]} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 26,
-    paddingHorizontal: spacing.sm + 2,
+    minHeight: 24,
+    maxWidth: '100%',
+    paddingHorizontal: spacing.sm,
     borderRadius: radius.pill,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   label: {
+    flexShrink: 1,
     fontSize: 12,
+    lineHeight: 16,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

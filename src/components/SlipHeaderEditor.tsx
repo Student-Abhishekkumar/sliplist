@@ -71,7 +71,7 @@ export function SlipHeaderEditor({
         </View>
         <View style={styles.headerText}>
           <Text style={textStyles.heading}>{t('slip.detailsTitle')}</Text>
-          <Text style={styles.headerSubtitle} numberOfLines={1}>
+          <Text style={styles.headerSubtitle} numberOfLines={2}>
             {summary || fields.tripTitle}
           </Text>
         </View>
@@ -278,6 +278,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   statusText: {
+    flexShrink: 0,
     fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0.3,

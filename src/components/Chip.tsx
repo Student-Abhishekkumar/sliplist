@@ -43,7 +43,8 @@ export function Chip({ label, selected = false, onPress, icon, disabled = false 
 const styles = StyleSheet.create({
   base: {
     minHeight: 48,
-    paddingHorizontal: spacing.lg,
+    minWidth: 0,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     borderWidth: 2,
     borderColor: colors.border,
@@ -75,9 +76,11 @@ const styles = StyleSheet.create({
     opacity: states.disabledOpacity,
   },
   label: {
+    flexShrink: 1,
     color: colors.textPrimary,
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
+    textAlign: 'center',
   },
   labelSelected: {
     color: colors.onAccent,

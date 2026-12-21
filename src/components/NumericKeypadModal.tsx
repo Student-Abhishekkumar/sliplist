@@ -213,12 +213,12 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   display: {
-    minHeight: 76,
+    minHeight: 68,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.lg,
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'flex-end',
@@ -226,20 +226,22 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   displayValue: {
+    flexShrink: 1,
+    minWidth: 0,
     color: colors.textPrimary,
-    fontSize: 40,
-    lineHeight: 52,
+    fontSize: 36,
+    lineHeight: 46,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
-    flexShrink: 1,
     textAlign: 'right',
   },
   displayPlaceholder: {
     color: colors.textMuted,
   },
   displayAffix: {
+    flexShrink: 0,
     color: colors.accent,
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '700',
   },
   preview: {
@@ -252,7 +254,7 @@ const styles = StyleSheet.create({
   },
   keypad: {
     gap: spacing.sm,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   keyRow: {
     flexDirection: 'row',
@@ -260,7 +262,7 @@ const styles = StyleSheet.create({
   },
   key: {
     flex: 1,
-    height: 56,
+    height: 52,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -277,7 +279,7 @@ const styles = StyleSheet.create({
   },
   keyLabel: {
     color: colors.textPrimary,
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },

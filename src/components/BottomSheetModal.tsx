@@ -62,11 +62,11 @@ export function BottomSheetModal({
           <View style={styles.sheetHandle} />
           <View style={styles.headerRow}>
             <View style={styles.headerText}>
-              <Text style={textStyles.heading} numberOfLines={1}>
+              <Text style={textStyles.heading} numberOfLines={2}>
                 {title}
               </Text>
               {subtitle ? (
-                <Text style={styles.subtitle} numberOfLines={1}>
+                <Text style={styles.subtitle} numberOfLines={2}>
                   {subtitle}
                 </Text>
               ) : null}
@@ -95,11 +95,11 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: colors.backgroundElevated,
-    borderTopLeftRadius: radius.xxl,
-    borderTopRightRadius: radius.xxl,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
     borderTopWidth: 3,
     borderColor: colors.border,
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     shadowColor: colors.shadow,
     shadowOpacity: 0.3,
@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.sm,
     marginBottom: spacing.sm,
   },

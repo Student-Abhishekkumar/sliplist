@@ -31,12 +31,12 @@ export function ScreenHeader({ title, subtitle, onBack, right }: ScreenHeaderPro
       ) : null}
       <View style={styles.textWrap}>
         <View style={styles.titleRow}>
-          <Text style={styles.titleHighlight} numberOfLines={1} accessibilityRole="header">
+          <Text style={styles.titleHighlight} numberOfLines={2} accessibilityRole="header">
             {title}
           </Text>
         </View>
         {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={1}>
+          <Text style={styles.subtitle} numberOfLines={2}>
             {subtitle}
           </Text>
         ) : null}
@@ -48,9 +48,9 @@ export function ScreenHeader({ title, subtitle, onBack, right }: ScreenHeaderPro
 
 const styles = StyleSheet.create({
   container: {
-    minHeight: 64,
+    minHeight: 56,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
     paddingBottom: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
@@ -58,27 +58,36 @@ const styles = StyleSheet.create({
   },
   textWrap: {
     flex: 1,
+    minWidth: 0,
     justifyContent: 'center',
   },
   titleRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    minWidth: 0,
   },
   titleHighlight: {
-    ...textStyles.display,
+    ...textStyles.title,
     flexShrink: 1,
+    maxWidth: '100%',
+    fontSize: 24,
+    lineHeight: 30,
     backgroundColor: notebook.highlight,
     borderWidth: 2,
     borderColor: colors.border,
     paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 2,
+    paddingVertical: 1,
     borderRadius: 8,
     overflow: 'hidden',
   },
   subtitle: {
     ...textStyles.secondary,
-    marginTop: 4,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 3,
   },
   right: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,

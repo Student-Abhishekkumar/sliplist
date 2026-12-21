@@ -101,8 +101,10 @@ flowchart LR
   anime-pop receipt palette for preview, PDF, and PNG.
 - **Polished shared primitives** — reusable bottom sheet (`BottomSheetModal`), 48dp touch targets,
   shared pressed/disabled/focus state tokens across buttons, chips, toggles, and fields,
-  accessible labels/roles, shared split-input builder, and consistent section tabs/highlighter
-  labels across screens.
+  accessible labels/roles, shared split-input builder, compact cards with text kept inside its
+  containers, and consistent section tabs/highlighter labels across screens.
+- **Reworked home screen** — compact active/items/slips summary strip, tighter slip cards with
+  two-line titles and status pills, and a responsive two-column grid on wide screens.
 - **One document model** — preview, PDF, and PNG all come from the same `SlipDocument`, ready for
   the share sheet.
 - **Reusable profile** — slip defaults, editable prefix, safe counter reset, English + Hindi UI.

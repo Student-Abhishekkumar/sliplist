@@ -132,7 +132,7 @@ export function ExtraChargesScreen({ navigation, route }: Props) {
                 accessibilityLabel={`${t('common.edit')}: ${item.label}`}
                 style={({ pressed }) => [styles.extraText, pressed && !saving && styles.pressed]}
               >
-                <Text style={styles.extraLabel} numberOfLines={1}>
+                <Text style={styles.extraLabel} numberOfLines={2}>
                   {item.label}
                 </Text>
                 <Text style={styles.extraKind}>
@@ -240,15 +240,17 @@ const styles = StyleSheet.create({
   },
   extraText: {
     flex: 1,
+    minWidth: 0,
     minHeight: 48,
     justifyContent: 'center',
     marginRight: spacing.xs,
   },
   extraLabel: {
     ...textStyles.bodyStrong,
-    fontSize: 16,
+    fontSize: 15,
     backgroundColor: notebook.highlight,
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     paddingHorizontal: 4,
     borderRadius: 4,
     overflow: 'hidden',
@@ -258,8 +260,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   extraAmount: {
+    flexShrink: 0,
     color: colors.accent,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     marginRight: spacing.xs,
@@ -274,6 +277,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   totalLabel: {
+    flex: 1,
     color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '600',

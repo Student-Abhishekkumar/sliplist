@@ -78,9 +78,10 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 52,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
+    minHeight: 48,
+    minWidth: 0,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm + 2,
     borderRadius: radius.md + 2,
     flexDirection: 'row',
     alignItems: 'center',
@@ -94,8 +95,8 @@ const styles = StyleSheet.create({
     shadowColor: colors.shadow,
     shadowOpacity: 0.35,
     shadowRadius: 0,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
   },
   secondary: {
     backgroundColor: colors.surfaceHigh,
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
     shadowColor: colors.shadow,
     shadowOpacity: 0.2,
     shadowRadius: 0,
-    shadowOffset: { width: 0, height: 3 },
+    shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
   ghost: {
@@ -132,8 +133,11 @@ const styles = StyleSheet.create({
     opacity: states.disabledOpacity,
   },
   label: {
-    fontSize: 16,
+    flexShrink: 1,
+    minWidth: 0,
+    fontSize: 15,
     fontWeight: '700',
     letterSpacing: 0.1,
+    textAlign: 'center',
   },
 });

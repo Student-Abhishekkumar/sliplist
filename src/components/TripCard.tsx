@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t, tCount } from '../i18n';
 import type { TripSummary } from '../repositories';
-import { colors, notebook, radius, spacing, textStyles } from '../theme';
+import { colors, notebook, radius, spacing, states, textStyles } from '../theme';
 import { formatDisplayDate } from '../utils/date';
 import { Badge } from './Badge';
 
@@ -27,30 +27,38 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
       <View style={styles.body}>
         <View style={styles.titleRow}>
           <View style={styles.titleWrap}>
-            <Text style={styles.title} numberOfLines={1}>
+            <Text style={styles.title} numberOfLines={2}>
               {trip.title}
             </Text>
           </View>
           {showStatus ? (
-            <Badge
-              label={isOpen ? t('trips.statusOpen') : t('trips.statusCompleted')}
-              tone={isOpen ? 'accent' : 'neutral'}
-            />
+            <View style={styles.statusWrap}>
+              <Badge
+                label={isOpen ? t('trips.statusOpen') : t('trips.statusCompleted')}
+                tone={isOpen ? 'accent' : 'neutral'}
+              />
+            </View>
           ) : null}
         </View>
 
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
-            <Ionicons name="calendar-outline" size={14} color={colors.accent} />
-            <Text style={styles.metaText}>{formatDisplayDate(trip.date)}</Text>
+            <Ionicons name="calendar-outline" size={14} color={colors.structure} />
+            <Text style={styles.metaText} numberOfLines={1}>
+              {formatDisplayDate(trip.date)}
+            </Text>
           </View>
           <View style={styles.metaItem}>
-            <Ionicons name="people-outline" size={14} color={colors.accent} />
-            <Text style={styles.metaText}>{tCount('trips.peopleCount', trip.peopleCount)}</Text>
+            <Ionicons name="people-outline" size={14} color={colors.structure} />
+            <Text style={styles.metaText} numberOfLines={1}>
+              {tCount('trips.peopleCount', trip.peopleCount)}
+            </Text>
           </View>
           <View style={styles.metaItem}>
-            <Ionicons name="cart-outline" size={14} color={colors.accent} />
-            <Text style={styles.metaText}>{tCount('trips.itemCount', trip.itemCount)}</Text>
+            <Ionicons name="cart-outline" size={14} color={colors.structure} />
+            <Text style={styles.metaText} numberOfLines={1}>
+              {tCount('trips.itemCount', trip.itemCount)}
+            </Text>
           </View>
         </View>
 
@@ -61,7 +69,7 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
         ) : null}
       </View>
       <View style={styles.chevron}>
-        <Ionicons name="chevron-forward" size={18} color={colors.accent} />
+        <Ionicons name="chevron-forward" size={16} color={colors.structure} />
       </View>
     </Pressable>
   );
@@ -73,41 +81,49 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 2,
     borderColor: colors.border,
-    borderLeftWidth: 5,
+    borderLeftWidth: 4,
     borderLeftColor: notebook.marginRule,
-    padding: spacing.lg,
+    padding: spacing.md + 2,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     shadowColor: colors.shadow,
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.24,
     shadowRadius: 0,
-    shadowOffset: { width: 4, height: 4 },
-    elevation: 4,
+    shadowOffset: { width: 3, height: 3 },
+    elevation: 3,
   },
   pressed: {
     backgroundColor: colors.surfaceHigh,
-    transform: [{ scale: 0.99 }],
+    opacity: states.pressedOpacity,
+    transform: [{ scale: states.pressedScale }],
   },
   body: {
     flex: 1,
-    gap: spacing.sm,
+    minWidth: 0,
+    gap: spacing.xs + 2,
   },
   titleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.sm,
   },
   titleWrap: {
     flex: 1,
     minWidth: 0,
   },
+  statusWrap: {
+    flexShrink: 0,
+    paddingTop: 1,
+  },
   title: {
     ...textStyles.heading,
+    fontSize: 17,
+    lineHeight: 23,
     alignSelf: 'flex-start',
     maxWidth: '100%',
     backgroundColor: notebook.highlight,
-    paddingHorizontal: 6,
+    paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4,
     overflow: 'hidden',
@@ -117,30 +133,35 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     columnGap: spacing.md,
-    rowGap: spacing.xs,
+    rowGap: 2,
     borderTopWidth: 1,
     borderTopColor: colors.divider,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs + 2,
   },
   metaItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: 5,
+    flexShrink: 1,
+    maxWidth: '100%',
   },
   metaText: {
     ...textStyles.secondary,
+    flexShrink: 1,
     fontSize: 13,
     lineHeight: 18,
   },
   people: {
     ...textStyles.caption,
     color: colors.textSecondary,
+    lineHeight: 17,
   },
   chevron: {
-    width: 32,
-    height: 32,
+    flexShrink: 0,
+    width: 30,
+    height: 30,
     borderRadius: radius.pill,
-    backgroundColor: colors.accentMuted,
+    backgroundColor: colors.structureMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
