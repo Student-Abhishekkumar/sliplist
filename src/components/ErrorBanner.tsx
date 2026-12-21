@@ -54,6 +54,7 @@ const styles = StyleSheet.create({
   },
   message: {
     flex: 1,
+    minWidth: 0,
     color: colors.textPrimary,
     fontSize: 14,
     lineHeight: 20,

@@ -213,7 +213,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   qty: {
-    flexShrink: 0,
+    flexShrink: 1,
+    maxWidth: '42%',
+    textAlign: 'right',
     color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '600',
@@ -238,6 +240,7 @@ const styles = StyleSheet.create({
   },
   addLabel: {
     flexShrink: 1,
+    minWidth: 0,
     color: colors.accent,
     fontSize: 14,
     fontWeight: '700',

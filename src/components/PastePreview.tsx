@@ -208,9 +208,12 @@ const styles = StyleSheet.create({
     ...textStyles.caption,
     color: colors.accent,
     flexShrink: 1,
+    minWidth: 0,
   },
   qty: {
-    flexShrink: 0,
+    flexShrink: 1,
+    maxWidth: '42%',
+    textAlign: 'right',
     color: colors.textPrimary,
     backgroundColor: notebook.highlight,
     borderWidth: 1,

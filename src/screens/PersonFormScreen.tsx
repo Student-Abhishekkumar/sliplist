@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ContentContainer, Screen } from '../components/Screen';
@@ -57,6 +58,7 @@ export function PersonFormScreen({ navigation, route }: Props) {
   const [initialized, setInitialized] = useState(!isEdit);
   const [detailLoaded, setDetailLoaded] = useState(isDraft);
   const submitLockRef = useRef(false);
+  const header = useCollapsibleHeader();
 
   useEffect(() => {
     clearError();
@@ -239,13 +241,12 @@ export function PersonFormScreen({ navigation, route }: Props) {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader
-          title={formTitle}
-          subtitle={tripTitle}
-          onBack={() => navigation.goBack()}
-        />
-      </ContentContainer>
+      <CollapsibleHeader
+        control={header}
+        title={formTitle}
+        subtitle={tripTitle}
+        onBack={() => navigation.goBack()}
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -255,6 +256,8 @@ export function PersonFormScreen({ navigation, route }: Props) {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          onScroll={header.onScroll}
+          scrollEventThrottle={16}
         >
           <ContentContainer style={styles.form}>
             {error ? <ErrorBanner message={error} onDismiss={clearError} /> : null}

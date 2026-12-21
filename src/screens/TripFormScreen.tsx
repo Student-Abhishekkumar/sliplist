@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { DateField } from '../components/DateField';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
@@ -64,6 +65,7 @@ export function TripFormScreen({ navigation, route }: Props) {
   const [requested, setRequested] = useState(false);
   const requestedRef = useRef(false);
   const submitLockRef = useRef(false);
+  const header = useCollapsibleHeader();
 
   useEffect(() => {
     clearError();
@@ -251,9 +253,11 @@ export function TripFormScreen({ navigation, route }: Props) {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader title={headerTitle} onBack={() => navigation.goBack()} />
-      </ContentContainer>
+      <CollapsibleHeader
+        control={header}
+        title={headerTitle}
+        onBack={() => navigation.goBack()}
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -263,6 +267,8 @@ export function TripFormScreen({ navigation, route }: Props) {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          onScroll={header.onScroll}
+          scrollEventThrottle={16}
         >
           <ContentContainer style={styles.form}>
             {error ? (

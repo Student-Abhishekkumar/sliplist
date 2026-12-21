@@ -10,11 +10,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { IconButton } from '../components/IconButton';
 import { ContentContainer, Screen } from '../components/Screen';
-import { ScreenHeader } from '../components/ScreenHeader';
 import { TripCard } from '../components/TripCard';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useLanguage } from '../hooks/useLanguage';
@@ -31,6 +31,7 @@ export function HistoryScreen({ navigation }: Props) {
 
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const header = useCollapsibleHeader();
   const debouncedQuery = useDebouncedValue(query, 250);
 
   const history = useTripStore((state) => state.history);
@@ -59,8 +60,8 @@ export function HistoryScreen({ navigation }: Props) {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
+      <CollapsibleHeader control={header} title={t('history.title')} onBack={() => navigation.goBack()} />
       <ContentContainer>
-        <ScreenHeader title={t('history.title')} onBack={() => navigation.goBack()} />
         <View style={styles.searchWrap}>
           <View style={styles.searchBar}>
             <Ionicons name="search" size={20} color={colors.accent} />
@@ -120,6 +121,8 @@ export function HistoryScreen({ navigation }: Props) {
             history.length === 0 && styles.listContentEmpty,
           ]}
           showsVerticalScrollIndicator={false}
+          onScroll={header.onScroll}
+          scrollEventThrottle={16}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

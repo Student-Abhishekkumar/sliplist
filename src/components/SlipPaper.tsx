@@ -254,8 +254,10 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
+    maxWidth: '100%',
   },
   brand: {
+    maxWidth: '100%',
     color: receiptColors.muted,
     fontFamily: monoFont,
     fontSize: 10,
@@ -278,6 +280,7 @@ const styles = StyleSheet.create({
     height: 52,
   },
   mode: {
+    maxWidth: '100%',
     color: receiptColors.accent,
     fontFamily: monoFont,
     fontSize: 11,
@@ -289,6 +292,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   shopName: {
+    maxWidth: '100%',
     color: receiptColors.ink,
     fontFamily: monoFont,
     fontSize: 21,
@@ -298,6 +302,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   tripTitle: {
+    maxWidth: '100%',
     color: receiptColors.muted,
     fontFamily: monoFont,
     fontSize: 12,
@@ -306,6 +311,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   titleMain: {
+    maxWidth: '100%',
     color: receiptColors.ink,
     fontFamily: monoFont,
     fontSize: 19,
@@ -315,6 +321,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   contact: {
+    maxWidth: '100%',
     color: receiptColors.muted,
     fontFamily: monoFont,
     fontSize: 11,
@@ -323,6 +330,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   gstin: {
+    maxWidth: '100%',
     color: receiptColors.faint,
     fontFamily: monoFont,
     fontSize: 10,
@@ -347,6 +355,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   metaLabel: {
+    flexShrink: 0,
     color: receiptColors.faint,
     fontFamily: monoFont,
     fontSize: 10,
@@ -358,6 +367,8 @@ const styles = StyleSheet.create({
   },
   metaValue: {
     flex: 1,
+    minWidth: 0,
+    maxWidth: '100%',
     color: receiptColors.ink,
     fontFamily: monoFont,
     fontSize: 12,
@@ -368,6 +379,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   sectionTitle: {
+    maxWidth: '100%',
     color: receiptColors.muted,
     fontFamily: monoFont,
     fontSize: 10,
@@ -423,6 +435,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   itemAmount: {
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: '45%',
     color: receiptColors.ink,
     fontFamily: monoFont,
     fontSize: 12.5,
@@ -450,13 +465,18 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   summaryLabel: {
+    flex: 1,
+    minWidth: 0,
+    maxWidth: '100%',
     color: receiptColors.muted,
     fontFamily: monoFont,
     fontSize: 12.5,
     lineHeight: 18,
-    flex: 1,
   },
   summaryValue: {
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: '45%',
     color: receiptColors.ink,
     fontFamily: monoFont,
     fontSize: 12.5,
@@ -479,14 +499,18 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   totalLabel: {
+    flex: 1,
+    minWidth: 0,
     color: receiptColors.ink,
     fontFamily: monoFont,
     fontSize: 16,
     lineHeight: 22,
     fontWeight: '700',
-    flex: 1,
   },
   totalValue: {
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: '48%',
     color: receiptColors.ink,
     fontFamily: monoFont,
     fontSize: 19,
@@ -507,12 +531,16 @@ const styles = StyleSheet.create({
   },
   personName: {
     flex: 1,
+    minWidth: 0,
     color: receiptColors.ink,
     fontFamily: monoFont,
     fontSize: 12.5,
     lineHeight: 18,
   },
   personAmount: {
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: '45%',
     color: receiptColors.ink,
     fontFamily: monoFont,
     fontSize: 12.5,
@@ -522,6 +550,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   unpricedNote: {
+    maxWidth: '100%',
     color: receiptColors.faint,
     fontFamily: monoFont,
     fontSize: 10.5,
@@ -595,6 +624,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   thankYou: {
+    maxWidth: '100%',
     color: receiptColors.ink,
     fontFamily: monoFont,
     fontSize: 14,
@@ -606,6 +636,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
   },
   generated: {
+    maxWidth: '100%',
     color: receiptColors.faint,
     fontFamily: monoFont,
     fontSize: 10,

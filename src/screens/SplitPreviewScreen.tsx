@@ -6,6 +6,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ContentContainer, Screen } from '../components/Screen';
@@ -39,6 +40,7 @@ export function SplitPreviewScreen({ navigation, route }: Props) {
   const error = useShoppingStore((state) => state.error);
   const loadShopping = useShoppingStore((state) => state.loadShopping);
   const clearError = useShoppingStore((state) => state.clearError);
+  const header = useCollapsibleHeader();
 
   useFocusEffect(
     useCallback(() => {
@@ -109,13 +111,12 @@ export function SplitPreviewScreen({ navigation, route }: Props) {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader
-          title={t('split.title')}
-          subtitle={shopping.trip.title}
-          onBack={() => navigation.goBack()}
-        />
-      </ContentContainer>
+      <CollapsibleHeader
+        control={header}
+        title={t('split.title')}
+        subtitle={shopping.trip.title}
+        onBack={() => navigation.goBack()}
+      />
 
       {error ? (
         <ContentContainer style={styles.bannerWrap}>
@@ -127,7 +128,12 @@ export function SplitPreviewScreen({ navigation, route }: Props) {
         </ContentContainer>
       ) : null}
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        onScroll={header.onScroll}
+        scrollEventThrottle={16}
+      >
         <ContentContainer style={styles.content}>
           <Card style={styles.summaryCard}>
             <SummaryRow
@@ -354,8 +360,11 @@ const styles = StyleSheet.create({
   grandLabel: {
     ...textStyles.label,
     flex: 1,
+    minWidth: 0,
   },
   grandValue: {
+    minWidth: 0,
+    maxWidth: '55%',
     color: colors.accent,
     fontSize: 24,
     fontWeight: '700',
@@ -377,6 +386,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     ...textStyles.label,
+    maxWidth: '100%',
     color: colors.accent,
     fontWeight: '700',
     alignSelf: 'flex-start',
@@ -427,6 +437,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   personTotal: {
+    minWidth: 0,
+    maxWidth: '50%',
     color: colors.accent,
     fontSize: 18,
     fontWeight: '700',
@@ -512,6 +524,7 @@ const styles = StyleSheet.create({
   note: {
     ...textStyles.caption,
     flex: 1,
+    minWidth: 0,
     lineHeight: 18,
   },
 });

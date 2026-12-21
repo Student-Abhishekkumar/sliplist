@@ -17,6 +17,7 @@ import { Badge } from '../components/Badge';
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { IconButton, type IoniconName } from '../components/IconButton';
@@ -557,6 +558,7 @@ export function ShoppingListScreen({ navigation, route }: Props) {
   const addInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keyboardFocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const header = useCollapsibleHeader();
 
   useFocusEffect(
     useCallback(() => {
@@ -783,29 +785,28 @@ export function ShoppingListScreen({ navigation, route }: Props) {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader
-          title={shopping.trip.title}
-          subtitle={formatDisplayDate(shopping.trip.date)}
-          onBack={() => navigation.goBack()}
-          right={
-            <>
-              <IconButton
-                icon="people-outline"
-                onPress={() => navigation.navigate('TripDetail', { tripId })}
-                accessibilityLabel={t('shopping.openDetails')}
-                variant="surface"
-              />
-              <IconButton
-                icon="pencil-outline"
-                onPress={() => navigation.navigate('TripForm', { tripId })}
-                accessibilityLabel={t('tripForm.editTitle')}
-                variant="surface"
-              />
-            </>
-          }
-        />
-      </ContentContainer>
+      <CollapsibleHeader
+        control={header}
+        title={shopping.trip.title}
+        subtitle={formatDisplayDate(shopping.trip.date)}
+        onBack={() => navigation.goBack()}
+        right={
+          <>
+            <IconButton
+              icon="people-outline"
+              onPress={() => navigation.navigate('TripDetail', { tripId })}
+              accessibilityLabel={t('shopping.openDetails')}
+              variant="surface"
+            />
+            <IconButton
+              icon="pencil-outline"
+              onPress={() => navigation.navigate('TripForm', { tripId })}
+              accessibilityLabel={t('tripForm.editTitle')}
+              variant="surface"
+            />
+          </>
+        }
+      />
 
       <ContentContainer style={styles.quickAddWrap}>
         <View style={styles.quickAddRow}>
@@ -930,6 +931,8 @@ export function ShoppingListScreen({ navigation, route }: Props) {
           items.length === 0 && styles.listContentEmpty,
         ]}
         showsVerticalScrollIndicator={false}
+        onScroll={header.onScroll}
+        scrollEventThrottle={16}
         renderItem={({ item }) => {
           const itemIds = item.participants.flatMap((participant) => participant.itemIds);
           const firstParticipant = item.participants[0];
@@ -1065,6 +1068,7 @@ const styles = StyleSheet.create({
   },
   quickAddInputWrap: {
     flex: 1,
+    minWidth: 0,
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1114,6 +1118,8 @@ const styles = StyleSheet.create({
   },
   toolsLabel: {
     ...textStyles.caption,
+    maxWidth: '100%',
+    flexShrink: 1,
     color: colors.structure,
     fontWeight: '700',
     letterSpacing: 0.8,
@@ -1227,6 +1233,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   tickButton: {
+    flexShrink: 0,
     width: 44,
     height: 44,
     borderRadius: 10,
@@ -1278,6 +1285,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   priceBox: {
+    flexShrink: 0,
     minHeight: 48,
     width: 112,
     flexDirection: 'row',
@@ -1397,6 +1405,7 @@ const styles = StyleSheet.create({
   },
   summaryText: {
     flex: 1,
+    minWidth: 0,
   },
   summaryLabel: {
     color: colors.textSecondary,
@@ -1410,6 +1419,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   summaryAmount: {
+    minWidth: 0,
+    maxWidth: '55%',
     color: colors.textPrimary,
     fontSize: 24,
     fontWeight: '700',

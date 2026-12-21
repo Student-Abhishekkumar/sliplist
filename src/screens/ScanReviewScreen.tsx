@@ -14,6 +14,7 @@ import {
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { IconButton } from '../components/IconButton';
@@ -100,6 +101,7 @@ export function ScanReviewScreen({ navigation, route }: Props) {
       ),
     [pages, catalogNames, knownPeople, defaultPersonName],
   );
+  const header = useCollapsibleHeader();
 
   if (!sessionMatches || !session) {
     return (
@@ -263,17 +265,18 @@ export function ScanReviewScreen({ navigation, route }: Props) {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader
-          title={t('scan.reviewTitle')}
-          subtitle={headerSubtitle}
-          onBack={() => navigation.goBack()}
-        />
-      </ContentContainer>
+      <CollapsibleHeader
+        control={header}
+        title={t('scan.reviewTitle')}
+        subtitle={headerSubtitle}
+        onBack={() => navigation.goBack()}
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        onScroll={header.onScroll}
+        scrollEventThrottle={16}
       >
         <ContentContainer style={styles.content}>
           {error ? (
@@ -355,6 +358,7 @@ const styles = StyleSheet.create({
   },
   reviewText: {
     flex: 1,
+    minWidth: 0,
     ...textStyles.secondary,
     color: colors.textSecondary,
   },
@@ -381,6 +385,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     ...textStyles.label,
+    maxWidth: '100%',
     color: colors.accent,
     fontWeight: '700',
     alignSelf: 'flex-start',

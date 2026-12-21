@@ -12,11 +12,11 @@ import {
 } from 'react-native';
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { IconButton } from '../components/IconButton';
 import { Screen, ContentContainer } from '../components/Screen';
-import { ScreenHeader } from '../components/ScreenHeader';
 import { TripCard } from '../components/TripCard';
 import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
@@ -39,6 +39,7 @@ export function TripListScreen({ navigation }: Props) {
   const createMarketSlip = useTripStore((state) => state.createMarketSlip);
   const clearError = useTripStore((state) => state.clearError);
   const [creating, setCreating] = useState(false);
+  const header = useCollapsibleHeader();
 
   useFocusEffect(
     useCallback(() => {
@@ -82,20 +83,19 @@ export function TripListScreen({ navigation }: Props) {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader
-          title={t('trips.title')}
-          subtitle={t('trips.subtitle')}
-          right={
-            <IconButton
-              icon="time-outline"
-              onPress={() => navigation.navigate('History')}
-              accessibilityLabel={t('trips.history')}
-              variant="surface"
-            />
-          }
-        />
-      </ContentContainer>
+      <CollapsibleHeader
+        control={header}
+        title={t('trips.title')}
+        subtitle={t('trips.subtitle')}
+        right={
+          <IconButton
+            icon="time-outline"
+            onPress={() => navigation.navigate('History')}
+            accessibilityLabel={t('trips.history')}
+            variant="surface"
+          />
+        }
+      />
 
       {error ? (
         <ContentContainer style={styles.bannerWrap}>
@@ -155,6 +155,8 @@ export function TripListScreen({ navigation }: Props) {
             trips.length === 0 && styles.listContentEmpty,
           ]}
           showsVerticalScrollIndicator={false}
+          onScroll={header.onScroll}
+          scrollEventThrottle={16}
           refreshControl={
             <RefreshControl
               refreshing={loading && trips.length > 0}

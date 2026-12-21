@@ -15,10 +15,10 @@ import { Badge } from '../components/Badge';
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { IconButton } from '../components/IconButton';
 import { ContentContainer, Screen } from '../components/Screen';
-import { ScreenHeader } from '../components/ScreenHeader';
 import { useLanguage } from '../hooks/useLanguage';
 import { t, tCount } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
@@ -75,6 +75,7 @@ export function ScanListScreen({ navigation, route }: Props) {
   const [scanning, setScanning] = useState(false);
   const [scanningPageId, setScanningPageId] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
+  const header = useCollapsibleHeader();
 
   const mountedRef = useRef(true);
   const initializedRef = useRef(false);
@@ -299,18 +300,19 @@ export function ScanListScreen({ navigation, route }: Props) {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader
-          title={t('scan.title')}
-          subtitle={subtitle}
-          onBack={() => navigation.goBack()}
-        />
-      </ContentContainer>
+      <CollapsibleHeader
+        control={header}
+        title={t('scan.title')}
+        subtitle={subtitle}
+        onBack={() => navigation.goBack()}
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        onScroll={header.onScroll}
+        scrollEventThrottle={16}
       >
         <ContentContainer style={styles.content}>
           {error ? (
@@ -516,6 +518,7 @@ const styles = StyleSheet.create({
   },
   noticeText: {
     flex: 1,
+    minWidth: 0,
     ...textStyles.secondary,
     color: colors.textSecondary,
   },
@@ -535,6 +538,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     ...textStyles.label,
+    maxWidth: '100%',
     color: colors.accent,
     fontWeight: '700',
     alignSelf: 'flex-start',

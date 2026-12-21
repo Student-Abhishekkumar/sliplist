@@ -5,8 +5,8 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { ContentContainer, Screen } from '../components/Screen';
-import { ScreenHeader } from '../components/ScreenHeader';
 import { SlipLogoPicker } from '../components/SlipLogoPicker';
 import { SlipVisibilityToggles } from '../components/SlipVisibilityToggles';
 import { TextField } from '../components/TextField';
@@ -64,6 +64,7 @@ export function SettingsScreen() {
   const [prefixInput, setPrefixInput] = useState(() => profile.slipPrefix);
   const [numberingNotice, setNumberingNotice] = useState<NumberingNotice>(null);
   const [numberingError, setNumberingError] = useState<string | null>(null);
+  const header = useCollapsibleHeader();
 
   useFocusEffect(
     useCallback(() => {
@@ -162,14 +163,14 @@ export function SettingsScreen() {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
-      </ContentContainer>
+      <CollapsibleHeader control={header} title={t('settings.title')} subtitle={t('settings.subtitle')} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        onScroll={header.onScroll}
+        scrollEventThrottle={16}
       >
         <ContentContainer style={styles.content}>
           <Card style={styles.sectionCard}>
@@ -490,6 +491,7 @@ const styles = StyleSheet.create({
   body: {
     ...textStyles.secondary,
     flex: 1,
+    minWidth: 0,
   },
   row: {
     flexDirection: 'row',

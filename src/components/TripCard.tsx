@@ -113,7 +113,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   statusWrap: {
-    flexShrink: 0,
+    flexShrink: 1,
+    maxWidth: '48%',
     paddingTop: 1,
   },
   title: {
@@ -148,6 +149,7 @@ const styles = StyleSheet.create({
   metaText: {
     ...textStyles.secondary,
     flexShrink: 1,
+    minWidth: 0,
     fontSize: 13,
     lineHeight: 18,
   },

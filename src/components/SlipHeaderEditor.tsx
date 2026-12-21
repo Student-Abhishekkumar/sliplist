@@ -258,6 +258,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceHigh,
   },
   headerIcon: {
+    flexShrink: 0,
     width: 36,
     height: 36,
     borderRadius: radius.md,
@@ -278,7 +279,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   statusText: {
-    flexShrink: 0,
+    flexShrink: 1,
+    maxWidth: '32%',
     fontSize: 11,
     fontWeight: '600',
     letterSpacing: 0.3,

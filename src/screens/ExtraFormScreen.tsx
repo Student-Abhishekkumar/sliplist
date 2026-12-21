@@ -16,6 +16,7 @@ import {
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { NumericKeypadModal } from '../components/NumericKeypadModal';
@@ -73,6 +74,7 @@ export function ExtraFormScreen({ navigation, route }: Props) {
   const [amountBeforeEdit, setAmountBeforeEdit] = useState('');
   const [initialized, setInitialized] = useState(!isEdit);
   const submitLockRef = useRef(false);
+  const header = useCollapsibleHeader();
 
   const shopping = data?.trip.id === tripId ? data : null;
   const extra = extraId ? shopping?.extras.find((entry) => entry.id === extraId) : undefined;
@@ -220,13 +222,12 @@ export function ExtraFormScreen({ navigation, route }: Props) {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader
-          title={title}
-          subtitle={shopping.trip.title}
-          onBack={() => navigation.goBack()}
-        />
-      </ContentContainer>
+      <CollapsibleHeader
+        control={header}
+        title={title}
+        subtitle={shopping.trip.title}
+        onBack={() => navigation.goBack()}
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -236,6 +237,8 @@ export function ExtraFormScreen({ navigation, route }: Props) {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          onScroll={header.onScroll}
+          scrollEventThrottle={16}
         >
           <ContentContainer style={styles.form}>
             {error ? <ErrorBanner message={error} onDismiss={clearError} /> : null}
@@ -431,6 +434,7 @@ const styles = StyleSheet.create({
   },
   amountValue: {
     flex: 1,
+    minWidth: 0,
     color: colors.textPrimary,
     fontSize: 20,
     fontWeight: '700',

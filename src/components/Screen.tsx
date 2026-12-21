@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { anime, colors, layout, notebook } from '../theme';
 
@@ -9,15 +9,12 @@ interface ScreenProps {
   edges?: readonly Edge[];
 }
 
-/** Anime sketchbook backdrop: sky/blush glows, sparkles and ruled paper. */
+/** Anime sketchbook backdrop: sky/blush glows and ruled paper (no floating glyphs). */
 function AnimeBackdrop() {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <View style={styles.skyGlow} />
       <View style={styles.blushGlow} />
-      <Text style={[styles.sparkle, styles.sparkleOne]}>✦</Text>
-      <Text style={[styles.sparkle, styles.sparkleTwo]}>✦</Text>
-      <Text style={[styles.sparkle, styles.sparkleThree]}>✦</Text>
       <View style={styles.marginLine} />
       <View style={styles.ruled}>
         {Array.from({ length: 48 }, (_, index) => (
@@ -78,26 +75,6 @@ const styles = StyleSheet.create({
     height: 260,
     borderRadius: 130,
     backgroundColor: anime.blushGlow,
-  },
-  sparkle: {
-    position: 'absolute',
-    color: anime.sparkle,
-    fontWeight: '700',
-  },
-  sparkleOne: {
-    top: 20,
-    right: 24,
-    fontSize: 18,
-  },
-  sparkleTwo: {
-    top: 48,
-    right: 58,
-    fontSize: 11,
-  },
-  sparkleThree: {
-    top: 92,
-    right: 18,
-    fontSize: 9,
   },
   marginLine: {
     position: 'absolute',

@@ -60,6 +60,7 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
+    minWidth: 0,
     fontSize: 12,
     lineHeight: 16,
     fontWeight: '700',

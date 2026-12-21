@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View }
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { IconButton } from '../components/IconButton';
@@ -33,6 +34,7 @@ export function ExtraChargesScreen({ navigation, route }: Props) {
   const loadShopping = useShoppingStore((state) => state.loadShopping);
   const deleteExtra = useShoppingStore((state) => state.deleteExtra);
   const clearError = useShoppingStore((state) => state.clearError);
+  const header = useCollapsibleHeader();
 
   useFocusEffect(
     useCallback(() => {
@@ -98,13 +100,12 @@ export function ExtraChargesScreen({ navigation, route }: Props) {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader
-          title={t('extras.title')}
-          subtitle={shopping.trip.title}
-          onBack={() => navigation.goBack()}
-        />
-      </ContentContainer>
+      <CollapsibleHeader
+        control={header}
+        title={t('extras.title')}
+        subtitle={shopping.trip.title}
+        onBack={() => navigation.goBack()}
+      />
 
       {error ? (
         <ContentContainer style={styles.bannerWrap}>
@@ -120,6 +121,8 @@ export function ExtraChargesScreen({ navigation, route }: Props) {
           extras.length === 0 && styles.listContentEmpty,
         ]}
         showsVerticalScrollIndicator={false}
+        onScroll={header.onScroll}
+        scrollEventThrottle={16}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         renderItem={({ item }) => {
           const isDiscount = item.amountPaise < 0;
@@ -278,6 +281,7 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     flex: 1,
+    minWidth: 0,
     color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '600',
@@ -285,6 +289,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   totalAmount: {
+    minWidth: 0,
+    maxWidth: '55%',
     color: colors.textPrimary,
     fontSize: 22,
     fontWeight: '700',

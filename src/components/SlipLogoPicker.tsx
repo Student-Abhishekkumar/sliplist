@@ -115,6 +115,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   previewTile: {
+    flexShrink: 0,
     width: 64,
     height: 64,
     borderRadius: radius.md,
@@ -133,6 +134,7 @@ const styles = StyleSheet.create({
   },
   helper: {
     flex: 1,
+    minWidth: 0,
     color: colors.textMuted,
     fontSize: 13,
     lineHeight: 18,
@@ -147,6 +149,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   error: {
+    maxWidth: '100%',
     color: colors.danger,
     fontSize: 13,
     lineHeight: 18,

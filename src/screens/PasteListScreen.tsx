@@ -14,10 +14,10 @@ import {
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { PastePreview } from '../components/PastePreview';
 import { ContentContainer, Screen } from '../components/Screen';
-import { ScreenHeader } from '../components/ScreenHeader';
 import { TextField } from '../components/TextField';
 import { useLanguage } from '../hooks/useLanguage';
 import { t, tCount } from '../i18n';
@@ -61,6 +61,7 @@ export function PasteListScreen({ navigation, route }: Props) {
 
   const [text, setText] = useState(() => initialText ?? '');
   const [clipboardNotice, setClipboardNotice] = useState<ClipboardNotice | null>(null);
+  const header = useCollapsibleHeader();
 
   useFocusEffect(
     useCallback(() => {
@@ -145,13 +146,12 @@ export function PasteListScreen({ navigation, route }: Props) {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader
-          title={t('paste.title')}
-          subtitle={subtitle}
-          onBack={() => navigation.goBack()}
-        />
-      </ContentContainer>
+      <CollapsibleHeader
+        control={header}
+        title={t('paste.title')}
+        subtitle={subtitle}
+        onBack={() => navigation.goBack()}
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -161,6 +161,8 @@ export function PasteListScreen({ navigation, route }: Props) {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          onScroll={header.onScroll}
+          scrollEventThrottle={16}
         >
           <ContentContainer style={styles.content}>
             {error ? (
@@ -310,6 +312,7 @@ const styles = StyleSheet.create({
   },
   noticeText: {
     flex: 1,
+    minWidth: 0,
     ...textStyles.secondary,
     color: colors.textSecondary,
   },
@@ -329,6 +332,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     ...textStyles.label,
+    maxWidth: '100%',
     color: colors.accent,
     fontWeight: '700',
     alignSelf: 'flex-start',

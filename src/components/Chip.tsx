@@ -44,6 +44,7 @@ const styles = StyleSheet.create({
   base: {
     minHeight: 48,
     minWidth: 0,
+    maxWidth: '100%',
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     borderWidth: 2,
@@ -77,6 +78,7 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
+    minWidth: 0,
     color: colors.textPrimary,
     fontSize: 14,
     fontWeight: '600',

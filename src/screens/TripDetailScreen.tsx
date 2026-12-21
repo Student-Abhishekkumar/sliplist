@@ -7,6 +7,7 @@ import { Badge } from '../components/Badge';
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { IconButton } from '../components/IconButton';
@@ -80,6 +81,7 @@ export function TripDetailScreen({ navigation, route }: Props) {
   const deleteDraftItem = usePasteDraftStore((state) => state.deleteDraftItem);
 
   const skipDiscardRef = useRef(false);
+  const header = useCollapsibleHeader();
 
   useFocusEffect(
     useCallback(() => {
@@ -221,27 +223,28 @@ export function TripDetailScreen({ navigation, route }: Props) {
 
     return (
       <Screen>
-        <ContentContainer>
-          <ScreenHeader
-            title={draft.title}
-            subtitle={formatDisplayDate(draft.date)}
-            onBack={() => navigation.goBack()}
-            right={
-              draft.targetTripId ? undefined : (
-                <IconButton
-                  icon="pencil-outline"
-                  onPress={() => navigation.navigate('TripForm', { draftId })}
-                  accessibilityLabel={t('paste.editTripTitle')}
-                  variant="surface"
-                />
-              )
-            }
-          />
-        </ContentContainer>
+        <CollapsibleHeader
+          control={header}
+          title={draft.title}
+          subtitle={formatDisplayDate(draft.date)}
+          onBack={() => navigation.goBack()}
+          right={
+            draft.targetTripId ? undefined : (
+              <IconButton
+                icon="pencil-outline"
+                onPress={() => navigation.navigate('TripForm', { draftId })}
+                accessibilityLabel={t('paste.editTripTitle')}
+                variant="surface"
+              />
+            )
+          }
+        />
 
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          onScroll={header.onScroll}
+          scrollEventThrottle={16}
         >
           <ContentContainer style={styles.content}>
             <View style={styles.metaRow}>
@@ -485,25 +488,26 @@ export function TripDetailScreen({ navigation, route }: Props) {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader
-          title={trip.trip.title}
-          subtitle={formatDisplayDate(trip.trip.date)}
-          onBack={() => navigation.goBack()}
-          right={
-            <IconButton
-              icon="pencil-outline"
-              onPress={handleEditTrip}
-              accessibilityLabel={t('tripForm.editTitle')}
-              variant="surface"
-            />
-          }
-        />
-      </ContentContainer>
+      <CollapsibleHeader
+        control={header}
+        title={trip.trip.title}
+        subtitle={formatDisplayDate(trip.trip.date)}
+        onBack={() => navigation.goBack()}
+        right={
+          <IconButton
+            icon="pencil-outline"
+            onPress={handleEditTrip}
+            accessibilityLabel={t('tripForm.editTitle')}
+            variant="surface"
+          />
+        }
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        onScroll={header.onScroll}
+        scrollEventThrottle={16}
       >
         <ContentContainer style={styles.content}>
           <View style={styles.metaRow}>
@@ -642,6 +646,7 @@ const styles = StyleSheet.create({
   },
   reviewText: {
     flex: 1,
+    minWidth: 0,
     ...textStyles.secondary,
     color: colors.textSecondary,
   },
@@ -687,6 +692,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     ...textStyles.label,
+    maxWidth: '100%',
     color: colors.accent,
     fontWeight: '700',
     alignSelf: 'flex-start',

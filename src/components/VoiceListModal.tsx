@@ -593,6 +593,7 @@ const styles = StyleSheet.create({
   },
   noticeText: {
     flex: 1,
+    minWidth: 0,
     ...textStyles.secondary,
     color: colors.textSecondary,
   },
@@ -601,6 +602,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     ...textStyles.label,
+    maxWidth: '100%',
     marginTop: spacing.xs,
   },
   transcript: {

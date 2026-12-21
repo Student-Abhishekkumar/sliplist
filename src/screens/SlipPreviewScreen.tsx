@@ -9,6 +9,7 @@ import { captureRef } from 'react-native-view-shot';
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
+import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { ContentContainer, Screen } from '../components/Screen';
@@ -88,6 +89,7 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
   const error = useShoppingStore((state) => state.error);
   const loadShopping = useShoppingStore((state) => state.loadShopping);
   const clearError = useShoppingStore((state) => state.clearError);
+  const header = useCollapsibleHeader();
 
   const profile = useSettingsStore((state) => state.slipProfile);
 
@@ -538,13 +540,12 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
 
   return (
     <Screen>
-      <ContentContainer>
-        <ScreenHeader
-          title={t('slip.title')}
-          subtitle={shopping.trip.title}
-          onBack={() => navigation.goBack()}
-        />
-      </ContentContainer>
+      <CollapsibleHeader
+        control={header}
+        title={t('slip.title')}
+        subtitle={shopping.trip.title}
+        onBack={() => navigation.goBack()}
+      />
 
       {bannerMessage ? (
         <ContentContainer style={styles.bannerWrap}>
@@ -556,6 +557,8 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        onScroll={header.onScroll}
+        scrollEventThrottle={16}
       >
         <ContentContainer style={styles.content}>
           <SlipHeaderEditor

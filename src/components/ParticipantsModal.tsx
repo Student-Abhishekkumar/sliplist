@@ -159,6 +159,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceHigh,
   },
   checkbox: {
+    flexShrink: 0,
     width: 26,
     height: 26,
     borderRadius: radius.sm,
