@@ -308,6 +308,50 @@ describe('parsePastedList — quantities, units, and item splitting', () => {
   });
 });
 
+describe('parsePastedList — product lines and long names', () => {
+  it('treats "item - qty" as an item, not a person named after the product', () => {
+    const result = parsePastedList(
+      ['Rice - 2 kg', 'Toor dal - 500 g', 'Oil', 'Milk - 1 L'].join('\n'),
+    );
+
+    expect(result.people.map((person) => person.name)).toEqual(['Me']);
+    expect(result.unassigned).toEqual([]);
+    expect(itemsOf(result, 'Me').map((entry) => [entry.name, entry.qtyMilli, entry.unit])).toEqual([
+      ['Rice', 2000, 'kg'],
+      ['Toor dal', 500000, 'g'],
+      ['Oil', 1000, 'piece'],
+      ['Milk', 1000, 'L'],
+    ]);
+  });
+
+  it('keeps a real person header when the dash remainder contains items', () => {
+    const result = parsePastedList('Priya - 12 eggs, 1 packet bread');
+
+    expect(result.people.map((person) => person.name)).toEqual(['Priya']);
+    expect(itemsOf(result, 'Priya').map((entry) => entry.name)).toEqual(['eggs', 'bread']);
+  });
+
+  it('parses compact item-quantity hyphens like Rice-2kg', () => {
+    const result = parsePastedList(['Rahul:', 'Rice-2kg', 'Milk-500ml'].join('\n'));
+
+    expect(itemsOf(result, 'Rahul').map((entry) => [entry.name, entry.qtyMilli, entry.unit])).toEqual([
+      ['Rice', 2000, 'kg'],
+      ['Milk', 500000, 'ml'],
+    ]);
+  });
+
+  it('accepts longer bare item names instead of dropping them', () => {
+    const result = parsePastedList('Rahul: Aloo bhujia namkeen pack');
+
+    expect(itemsOf(result, 'Rahul')[0]).toMatchObject({
+      name: 'Aloo bhujia namkeen pack',
+      qtyMilli: 1000,
+      unit: 'piece',
+      confidence: 'low',
+    });
+  });
+});
+
 describe('parsePastedList — people merging and empty input', () => {
   it('merges duplicate names case-insensitively and keeps the first spelling', () => {
     const result = parsePastedList(

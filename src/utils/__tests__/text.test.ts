@@ -10,6 +10,8 @@ describe('text helpers', () => {
     expect(normalizeName('  Sugar  ')).toBe('sugar');
     expect(normalizeName('Toor   Dal')).toBe('toor dal');
     expect(normalizeName('चीनी')).toBe('चीनी');
+    // Canonically equivalent decomposed text groups with composed text.
+    expect(normalizeName('cafe\u0301')).toBe(normalizeName('caf\u00e9'));
   });
 
   it('extracts initials safely', () => {
@@ -17,6 +19,7 @@ describe('text helpers', () => {
     expect(getInitials('mummy')).toBe('M');
     expect(getInitials('   ')).toBe('?');
     expect(getInitials('A')).toBe('A');
+    expect(getInitials('😀 Rahul')).toBe('😀R');
   });
 });
 

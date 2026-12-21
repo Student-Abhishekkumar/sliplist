@@ -5,8 +5,8 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#000000",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFF3F8",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.sliplist.app"
@@ -34,13 +34,20 @@
         {
           "photosPermission": "Allow SlipList to choose a shop logo or list photos from your gallery.",
           "cameraPermission": "Allow SlipList to photograph purchase lists to scan them.",
-          "microphonePermission": false
+          "microphonePermission": "Allow SlipList to use the microphone to add items by voice."
         }
       ],
       [
         "expo-mlkit-ocr",
         {
           "iosEngine": "auto"
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow SlipList to use the microphone to add items by voice.",
+          "speechRecognitionPermission": "Allow SlipList to recognize your speech when adding items by voice."
         }
       ]
     ]

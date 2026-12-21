@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -72,6 +72,7 @@ export function ExtraFormScreen({ navigation, route }: Props) {
   const [keypadVisible, setKeypadVisible] = useState(false);
   const [amountBeforeEdit, setAmountBeforeEdit] = useState('');
   const [initialized, setInitialized] = useState(!isEdit);
+  const submitLockRef = useRef(false);
 
   const shopping = data?.trip.id === tripId ? data : null;
   const extra = extraId ? shopping?.extras.find((entry) => entry.id === extraId) : undefined;
@@ -120,6 +121,7 @@ export function ExtraFormScreen({ navigation, route }: Props) {
   }, []);
 
   const handleSave = useCallback(async () => {
+    if (submitLockRef.current) return;
     const cleanedLabel = cleanName(label);
     const labelValid = cleanedLabel.length > 0;
     const amount = parseRupeesToPaise(amountInput);
@@ -132,11 +134,16 @@ export function ExtraFormScreen({ navigation, route }: Props) {
     const signedAmount = kind === 'charge' ? amount : -amount;
     const payload = { label: cleanedLabel, amountPaise: signedAmount };
 
-    const ok =
-      isEdit && extraId
-        ? await updateExtra(tripId, extraId, payload)
-        : await addExtra(tripId, payload);
-    if (ok) navigation.goBack();
+    submitLockRef.current = true;
+    try {
+      const ok =
+        isEdit && extraId
+          ? await updateExtra(tripId, extraId, payload)
+          : await addExtra(tripId, payload);
+      if (ok) navigation.goBack();
+    } finally {
+      submitLockRef.current = false;
+    }
   }, [label, amountInput, kind, isEdit, extraId, tripId, updateExtra, addExtra, navigation]);
 
   const handleDelete = useCallback(() => {

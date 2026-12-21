@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -70,6 +70,8 @@ export function ItemFormScreen({ navigation, route }: Props) {
   const [qtyError, setQtyError] = useState<string | null>(null);
   const [keypadVisible, setKeypadVisible] = useState(false);
   const [initialized, setInitialized] = useState(!isEdit);
+  const [detailLoaded, setDetailLoaded] = useState(isDraft);
+  const submitLockRef = useRef(false);
 
   const draftValid = !isDraft || (draft !== null && draft.id === draftId);
   const activeDraft = isDraft && draft && draft.id === draftId ? draft : null;
@@ -90,11 +92,19 @@ export function ItemFormScreen({ navigation, route }: Props) {
   }, [clearError]);
 
   useEffect(() => {
-    if (isDraft || !tripId) return;
-    if (!detail) {
-      void loadTrip(tripId);
+    if (isDraft || !tripId) {
+      setDetailLoaded(true);
+      return;
     }
-  }, [isDraft, detail, loadTrip, tripId]);
+    let active = true;
+    setDetailLoaded(false);
+    void loadTrip(tripId).finally(() => {
+      if (active) setDetailLoaded(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isDraft, loadTrip, tripId]);
 
   // Edit mode: prefill once from the draft or the loaded trip.
   useEffect(() => {
@@ -121,6 +131,7 @@ export function ItemFormScreen({ navigation, route }: Props) {
   }, []);
 
   const handleSave = useCallback(async () => {
+    if (submitLockRef.current) return;
     const cleanedName = cleanName(name);
     const nameValid = cleanedName.length > 0;
     const milli = parseQtyToMilli(qtyInput);
@@ -138,21 +149,26 @@ export function ItemFormScreen({ navigation, route }: Props) {
       note: cleanedNote.length > 0 ? cleanedNote : null,
     };
 
-    if (isDraft && draftId) {
+    submitLockRef.current = true;
+    try {
+      if (isDraft && draftId) {
+        const ok =
+          isEdit && itemId
+            ? updateDraftItem(draftId, itemId, payload)
+            : addDraftItem(draftId, personId, payload) !== null;
+        if (ok) navigation.goBack();
+        return;
+      }
+
+      if (!tripId) return;
       const ok =
         isEdit && itemId
-          ? updateDraftItem(draftId, itemId, payload)
-          : addDraftItem(draftId, personId, payload) !== null;
+          ? await updateItem(tripId, itemId, payload)
+          : await addItem(tripId, personId, payload);
       if (ok) navigation.goBack();
-      return;
+    } finally {
+      submitLockRef.current = false;
     }
-
-    if (!tripId) return;
-    const ok =
-      isEdit && itemId
-        ? await updateItem(tripId, itemId, payload)
-        : await addItem(tripId, personId, payload);
-    if (ok) navigation.goBack();
   }, [
     name,
     qtyInput,
@@ -184,6 +200,7 @@ export function ItemFormScreen({ navigation, route }: Props) {
           title={t('paste.draftNotFoundTitle')}
           message={t('paste.draftNotFoundMessage')}
           actionLabel={t('common.back')}
+          actionIcon="arrow-back-outline"
           onAction={() => navigation.goBack()}
           style={styles.centered}
         />
@@ -191,8 +208,8 @@ export function ItemFormScreen({ navigation, route }: Props) {
     );
   }
 
-  if (!isDraft && !detail) {
-    const waiting = detailLoading || !error;
+  if (!isDraft && (!detail || !detailLoaded)) {
+    const waiting = !detailLoaded || detailLoading || !error;
     return (
       <Screen>
         <ContentContainer>
@@ -223,6 +240,7 @@ export function ItemFormScreen({ navigation, route }: Props) {
           title={t('itemForm.personNotFoundTitle')}
           message={t('itemForm.personNotFoundMessage')}
           actionLabel={t('tripDetail.title')}
+          actionIcon="arrow-back-outline"
           onAction={() => navigation.goBack()}
           style={styles.centered}
         />
@@ -241,6 +259,7 @@ export function ItemFormScreen({ navigation, route }: Props) {
           title={t('itemForm.notFoundTitle')}
           message={t('itemForm.notFoundMessage')}
           actionLabel={t('tripDetail.title')}
+          actionIcon="arrow-back-outline"
           onAction={() => navigation.goBack()}
           style={styles.centered}
         />

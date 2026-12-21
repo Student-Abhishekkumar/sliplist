@@ -21,7 +21,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import { useTripStore } from '../store/useTripStore';
-import { colors, radius, spacing } from '../theme';
+import { colors, notebook, radius, spacing } from '../theme';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'History'>;
 
@@ -30,6 +30,7 @@ export function HistoryScreen({ navigation }: Props) {
   useLanguage();
 
   const [query, setQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
   const debouncedQuery = useDebouncedValue(query, 250);
 
   const history = useTripStore((state) => state.history);
@@ -45,7 +46,16 @@ export function HistoryScreen({ navigation }: Props) {
   );
 
   const hasQuery = debouncedQuery.trim().length > 0;
-  const showInitialLoader = loading && history.length === 0 && !hasQuery;
+  const showInitialLoader = loading && history.length === 0;
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await loadHistory(debouncedQuery);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadHistory, debouncedQuery]);
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
@@ -53,7 +63,7 @@ export function HistoryScreen({ navigation }: Props) {
         <ScreenHeader title={t('history.title')} onBack={() => navigation.goBack()} />
         <View style={styles.searchWrap}>
           <View style={styles.searchBar}>
-            <Ionicons name="search" size={20} color={colors.textMuted} />
+            <Ionicons name="search" size={20} color={colors.accent} />
             <TextInput
               value={query}
               onChangeText={setQuery}
@@ -112,8 +122,8 @@ export function HistoryScreen({ navigation }: Props) {
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
-              refreshing={loading && history.length > 0}
-              onRefresh={() => void loadHistory(debouncedQuery)}
+              refreshing={refreshing}
+              onRefresh={() => void handleRefresh()}
               tintColor={colors.accent}
               colors={[colors.accent]}
               progressBackgroundColor={colors.surface}
@@ -152,11 +162,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.border,
+    borderLeftWidth: 4,
+    borderLeftColor: notebook.marginRule,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.accentBorder,
     borderRadius: radius.md,
     paddingLeft: spacing.lg,
     paddingRight: spacing.xs,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.22,
+    shadowRadius: 0,
+    shadowOffset: { width: 3, height: 3 },
+    elevation: 3,
   },
   searchInput: {
     flex: 1,

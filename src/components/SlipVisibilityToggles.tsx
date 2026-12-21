@@ -10,6 +10,7 @@ interface SlipVisibilityTogglesProps {
   onChangeHideFlag: (key: keyof SlipHideFlags, hidden: boolean) => void;
   onToggleGstin: (visible: boolean) => void;
   hasUpiId: boolean;
+  disabled?: boolean;
 }
 
 const HIDDEN_FIELDS_BEFORE_GSTIN: ReadonlyArray<{
@@ -39,6 +40,7 @@ export function SlipVisibilityToggles({
   onChangeHideFlag,
   onToggleGstin,
   hasUpiId,
+  disabled = false,
 }: SlipVisibilityTogglesProps) {
   return (
     <View style={styles.wrap}>
@@ -48,12 +50,14 @@ export function SlipVisibilityToggles({
           label={t(labelKey)}
           value={!hideFlags[key]}
           onChange={(visible) => onChangeHideFlag(key, !visible)}
+          disabled={disabled}
         />
       ))}
       <ToggleRow
         label={t('slip.showGstin')}
         value={gstinVisible}
         onChange={onToggleGstin}
+        disabled={disabled}
       />
       {HIDDEN_FIELDS_AFTER_GSTIN.map(({ key, labelKey }) => (
         <ToggleRow
@@ -61,6 +65,7 @@ export function SlipVisibilityToggles({
           label={t(labelKey)}
           value={!hideFlags[key]}
           onChange={(visible) => onChangeHideFlag(key, !visible)}
+          disabled={disabled}
         />
       ))}
       {!hideFlags.upiQr && !hasUpiId ? (

@@ -21,7 +21,7 @@ import type { TripsStackParamList } from '../navigation/types';
 import type { PersonWithItems } from '../repositories';
 import { usePasteDraftStore, type DraftPerson } from '../store/usePasteDraftStore';
 import { selectIsBusy, useTripStore } from '../store/useTripStore';
-import { colors, spacing, textStyles } from '../theme';
+import { colors, notebook, spacing, textStyles } from '../theme';
 import { formatDisplayDate } from '../utils/date';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'TripDetail'>;
@@ -407,6 +407,7 @@ export function TripDetailScreen({ navigation, route }: Props) {
                 title={t('tripDetail.notFoundTitle')}
                 message={t('tripDetail.notFoundMessage')}
                 actionLabel={t('trips.title')}
+                actionIcon="home-outline"
                 onAction={() => navigation.popToTop()}
               />
             </View>
@@ -686,6 +687,14 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     ...textStyles.label,
+    color: colors.accent,
+    fontWeight: '700',
+    alignSelf: 'flex-start',
+    backgroundColor: notebook.highlight,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    overflow: 'hidden',
     marginTop: spacing.sm,
   },
   peopleList: {

@@ -36,19 +36,35 @@ export function formatSignedPaise(paise: number): string {
   return formatPaise(safe);
 }
 
+const PLAIN_WHOLE_RE = /^\d{1,6}$/;
+const GROUPED_WHOLE_RE = /^\d{1,2}(?:,\d{2})*,\d{3}$/;
+const WESTERN_WHOLE_RE = /^\d{1,3}(?:,\d{3})+$/;
+
 /**
  * Parse a rupee string into integer paise without floating point. Accepts
- * "2", "2.5", "2.50", ".5", "2." and up to 2 decimals; returns null otherwise.
+ * "2", "2.5", "2.50", ".5", "2." and up to 2 decimals, with optional valid
+ * Indian digit grouping ("1,234.56", "1,23,456.78"); returns null otherwise.
  */
 export function parseRupeesToPaise(raw: string): number | null {
-  const normalized = raw.trim().replace(/,/g, '');
+  const normalized = raw.trim();
   if (normalized === '') return null;
   if (normalized.includes('-') || normalized.includes('+')) return null;
 
-  const match = /^(?:(\d{1,6})(?:\.(\d{0,2}))?|\.(\d{1,2}))$/.exec(normalized);
+  const match = /^(?:([\d,]+)(?:\.(\d{0,2}))?|\.(\d{1,2}))$/.exec(normalized);
   if (!match) return null;
 
-  const wholeText = match[1] ?? '0';
+  const wholeRaw = match[1] ?? '';
+  if (wholeRaw !== '') {
+    if (
+      !PLAIN_WHOLE_RE.test(wholeRaw) &&
+      !GROUPED_WHOLE_RE.test(wholeRaw) &&
+      !WESTERN_WHOLE_RE.test(wholeRaw)
+    ) {
+      return null;
+    }
+    if (wholeRaw.replace(/,/g, '').length > MAX_PRICE_INTEGER_DIGITS) return null;
+  }
+  const wholeText = wholeRaw.replace(/,/g, '') || '0';
   const fractionText = (match[2] ?? match[3] ?? '').padEnd(MAX_PRICE_DECIMALS, '0');
 
   const whole = Number(wholeText);

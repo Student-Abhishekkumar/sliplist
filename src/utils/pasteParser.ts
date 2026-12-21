@@ -61,7 +61,7 @@ export interface ParsePastedListOptions {
 const DEFAULT_PERSON_NAME = 'Me';
 const FALLBACK_UNIT: Unit = 'piece';
 const MAX_ITEM_NAME_LENGTH = 80;
-const MAX_UNSPECIFIED_ITEM_WORDS = 3;
+const MAX_UNSPECIFIED_ITEM_WORDS = 6;
 const MAX_PERSON_NAME_LENGTH = 40;
 const MAX_PERSON_NAME_WORDS = 4;
 
@@ -362,6 +362,9 @@ function parseItemSegment(
   if (PLACEHOLDER_LINE_RE.test(segment)) return { ok: false, reason: 'unrecognized' };
   segment = segment.replace(REQUEST_PREFIX_RE, '');
   segment = segment.replace(REQUEST_SUFFIX_RE, '');
+  // "Rice-2kg" / "Milk-500ml": split a compact item-quantity dash so the
+  // quantity is detected and the dash does not stick to the item name.
+  segment = segment.replace(/([\p{L}\p{M}])[-–—](?=\d)/gu, '$1 - ');
   segment = cleanName(segment);
   if (segment === '') return { ok: false, reason: 'no-item-name' };
 
@@ -719,6 +722,16 @@ function validateWhatsAppSender(raw: string): string | null {
   return name;
 }
 
+function textHasParsableItem(
+  text: string,
+  defaultUnit: Unit,
+  catalog: CatalogIndex | null,
+): boolean {
+  const segments = splitItemSegments(text);
+  if (segments.length === 0) return false;
+  return segments.some((segment) => parseItemSegment(segment, defaultUnit, catalog).ok);
+}
+
 function isTitleCaseStandaloneName(line: string): boolean {
   if (!STANDALONE_NAME_RE.test(line)) return false;
   if (/\d/u.test(line)) return false;
@@ -778,6 +791,7 @@ function detectHeader(
   defaultUnit: Unit,
   catalog: CatalogIndex | null,
   knownPeople: ReadonlyMap<string, string>,
+  allowStandaloneHeader: boolean,
 ): HeaderMatch | null {
   const bracket = BRACKET_WHATSAPP_RE.exec(line);
   if (bracket) {
@@ -833,16 +847,26 @@ function detectHeader(
     const name = validatePersonName(candidate);
     const inKnownPeople = knownPeople.has(normalizeName(candidate));
     const inCatalog = catalog !== null && catalog.hasExact(candidate);
-    if (name !== null && (!inCatalog || inKnownPeople)) {
+    const remainder = (dash[2] ?? '').trim();
+    // Product lines like "Rice - 2 kg" use the same shape as "Priya - 2 kg
+    // rice". Only treat a dash as a person header when the remainder contains
+    // an actual item (or the name is already a known person), so a product is
+    // never turned into a person/category name and its quantity is kept.
+    const remainderHasItems = textHasParsableItem(remainder, defaultUnit, catalog);
+    if (name !== null && (!inCatalog || inKnownPeople) && (inKnownPeople || remainderHasItems)) {
       return {
         name,
-        remainder: (dash[2] ?? '').trim(),
+        remainder,
         headerLine: originalLine,
       };
     }
   }
 
-  if (nextLine !== null && isTitleCaseStandaloneName(line)) {
+  if (
+    nextLine !== null &&
+    isTitleCaseStandaloneName(line) &&
+    (allowStandaloneHeader || knownPeople.has(normalizeName(line)))
+  ) {
     const nextClean = stripLineBullet(foldDevanagariDigits(nextLine));
     if (
       nextClean !== '' &&
@@ -928,6 +952,14 @@ export function parsePastedList(
     lines.push({ original, parsed: folded });
   }
 
+  // Standalone title-case lines are only treated as person headers when the
+  // paste actually starts in that format (or the line is a known person).
+  // Otherwise a product such as "Oil" on its own line before another item
+  // would be mistaken for a category/person name.
+  const firstParsedLine = lines[0]?.parsed ?? '';
+  const allowStandaloneHeader =
+    firstParsedLine !== '' && isTitleCaseStandaloneName(firstParsedLine);
+
   let currentPerson: PersonAccumulator | null = null;
   let pendingHeader: PendingHeader | null = null;
 
@@ -977,6 +1009,7 @@ export function parsePastedList(
       defaultUnit,
       catalog,
       knownPeople,
+      allowStandaloneHeader,
     );
 
     if (header) {

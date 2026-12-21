@@ -15,7 +15,7 @@ interface DateFieldProps {
 }
 
 /**
- * Dark-friendly date picker. Android opens the native calendar dialog; iOS
+ * Light-themed date picker. Android opens the native calendar dialog; iOS
  * shows an inline calendar inside a bottom sheet.
  */
 export function DateField({ label, value, onChange, error }: DateFieldProps) {
@@ -38,7 +38,7 @@ export function DateField({ label, value, onChange, error }: DateFieldProps) {
       <Pressable
         onPress={() => setVisible(true)}
         accessibilityRole="button"
-        accessibilityLabel={`${label ?? 'Date'}: ${formatDisplayDate(value)}`}
+        accessibilityLabel={`${label ?? t('slip.dateLabel')}: ${formatDisplayDate(value)}`}
         style={({ pressed }) => [
           styles.field,
           pressed && styles.fieldPressed,
@@ -69,10 +69,15 @@ export function DateField({ label, value, onChange, error }: DateFieldProps) {
           statusBarTranslucent
         >
           <View style={styles.modalRoot}>
-            <Pressable style={StyleSheet.absoluteFill} onPress={() => setVisible(false)} />
-            <View style={styles.sheet}>
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => setVisible(false)}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.close')}
+            />
+            <View style={styles.sheet} accessibilityViewIsModal>
               <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>{label ?? 'Date'}</Text>
+                <Text style={styles.sheetTitle}>{label ?? t('slip.dateLabel')}</Text>
                 <Pressable
                   onPress={() => setVisible(false)}
                   accessibilityRole="button"
@@ -86,7 +91,7 @@ export function DateField({ label, value, onChange, error }: DateFieldProps) {
                 value={date}
                 mode="date"
                 display="inline"
-                themeVariant="dark"
+                themeVariant="light"
                 accentColor={colors.accent}
                 onChange={handleIosChange}
               />

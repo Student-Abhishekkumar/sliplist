@@ -724,6 +724,43 @@ export class SqliteTripRepository implements TripRepository {
     return mapTrip(row);
   }
 
+  async createTripWithPerson(input: CreateTripInput, person: CreatePersonInput): Promise<Trip> {
+    const db = await getDatabase();
+    const { title, date } = validateTripFields(input.title, input.date);
+    const roundOffMode = input.roundOffMode ?? 'none';
+    if (!isRoundOffMode(roundOffMode)) throw new Error('Invalid round-off setting.');
+    const personFields = validatePersonFields(person);
+
+    const now = new Date().toISOString();
+    const tripRow: TripRow = {
+      id: createId('trip'),
+      title,
+      date,
+      extra_charges_paise: 0,
+      round_off_mode: roundOffMode,
+      status: 'open',
+      created_at: now,
+      updated_at: now,
+    };
+    await db.withExclusiveTransactionAsync(async (txn) => {
+      await txn.runAsync(
+        `INSERT INTO trips
+          (id, title, date, extra_charges_paise, round_off_mode, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        tripRow.id,
+        tripRow.title,
+        tripRow.date,
+        tripRow.extra_charges_paise,
+        tripRow.round_off_mode,
+        tripRow.status,
+        tripRow.created_at,
+        tripRow.updated_at,
+      );
+      await insertPersonInTransaction(txn, tripRow.id, personFields, now);
+    });
+    return mapTrip(tripRow);
+  }
+
   async updateTrip(id: string, input: UpdateTripInput): Promise<void> {
     const db = await getDatabase();
     const current = await db.getFirstAsync<TripRow>('SELECT * FROM trips WHERE id = ?', id);
@@ -1177,6 +1214,19 @@ export class SqliteTripRepository implements TripRepository {
       new Date().toISOString(),
       groupId,
     );
+  }
+
+  async deleteGroup(groupId: string): Promise<void> {
+    const db = await getDatabase();
+    await db.withExclusiveTransactionAsync(async (txn) => {
+      const group = await txn.getFirstAsync<{ id: string }>(
+        'SELECT id FROM purchase_groups WHERE id = ?',
+        groupId,
+      );
+      if (!group) throw new Error('That item could not be found.');
+      await txn.runAsync('DELETE FROM items WHERE group_id = ?', groupId);
+      await txn.runAsync('DELETE FROM purchase_groups WHERE id = ?', groupId);
+    });
   }
 
   async setGroupParticipants(groupId: string, personIds: string[]): Promise<void> {

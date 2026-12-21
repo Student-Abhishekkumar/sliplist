@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -55,6 +55,8 @@ export function PersonFormScreen({ navigation, route }: Props) {
   const [nameError, setNameError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(!isEdit);
+  const [detailLoaded, setDetailLoaded] = useState(isDraft);
+  const submitLockRef = useRef(false);
 
   useEffect(() => {
     clearError();
@@ -64,11 +66,19 @@ export function PersonFormScreen({ navigation, route }: Props) {
   const tripLoaded = loadedTrip !== null;
 
   useEffect(() => {
-    if (isDraft || !tripId) return;
-    if (!tripLoaded) {
-      void loadTrip(tripId);
+    if (isDraft || !tripId) {
+      setDetailLoaded(true);
+      return;
     }
-  }, [isDraft, tripLoaded, loadTrip, tripId]);
+    let active = true;
+    setDetailLoaded(false);
+    void loadTrip(tripId).finally(() => {
+      if (active) setDetailLoaded(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isDraft, loadTrip, tripId]);
 
   const draftValid = !isDraft || (draft !== null && draft.id === draftId);
   const activeDraft = isDraft && draft && draft.id === draftId ? draft : null;
@@ -104,6 +114,7 @@ export function PersonFormScreen({ navigation, route }: Props) {
   }, [isEdit, initialized, personId, isDraft, draftPerson, tripLoaded, dbPerson]);
 
   const handleSave = useCallback(async () => {
+    if (submitLockRef.current) return;
     const cleanedName = cleanName(name);
     const nameValid = cleanedName.length > 0;
     const phoneValid = isValidPhone(phone);
@@ -117,21 +128,26 @@ export function PersonFormScreen({ navigation, route }: Props) {
       phone: phone.trim().length > 0 ? phone.trim() : null,
     };
 
-    if (isDraft && draftId) {
+    submitLockRef.current = true;
+    try {
+      if (isDraft && draftId) {
+        const ok =
+          isEdit && personId
+            ? updateDraftPerson(draftId, personId, payload)
+            : addDraftPerson(draftId, payload) !== null;
+        if (ok) navigation.goBack();
+        return;
+      }
+
+      if (!tripId) return;
       const ok =
         isEdit && personId
-          ? updateDraftPerson(draftId, personId, payload)
-          : addDraftPerson(draftId, payload) !== null;
+          ? await updatePerson(tripId, personId, payload)
+          : await addPerson(tripId, payload);
       if (ok) navigation.goBack();
-      return;
+    } finally {
+      submitLockRef.current = false;
     }
-
-    if (!tripId) return;
-    const ok =
-      isEdit && personId
-        ? await updatePerson(tripId, personId, payload)
-        : await addPerson(tripId, payload);
-    if (ok) navigation.goBack();
   }, [
     name,
     phone,
@@ -160,6 +176,7 @@ export function PersonFormScreen({ navigation, route }: Props) {
           title={t('paste.draftNotFoundTitle')}
           message={t('paste.draftNotFoundMessage')}
           actionLabel={t('common.back')}
+          actionIcon="arrow-back-outline"
           onAction={() => navigation.goBack()}
           style={styles.centered}
         />
@@ -167,8 +184,8 @@ export function PersonFormScreen({ navigation, route }: Props) {
     );
   }
 
-  if (!isDraft && !tripLoaded) {
-    const waiting = detailLoading || !error;
+  if (!isDraft && (!tripLoaded || !detailLoaded)) {
+    const waiting = !detailLoaded || detailLoading || !error;
     return (
       <Screen>
         <ContentContainer>
@@ -199,6 +216,7 @@ export function PersonFormScreen({ navigation, route }: Props) {
           title={t('personForm.notFoundTitle')}
           message={t('personForm.notFoundMessage')}
           actionLabel={t('tripDetail.title')}
+          actionIcon="arrow-back-outline"
           onAction={() => navigation.goBack()}
           style={styles.centered}
         />

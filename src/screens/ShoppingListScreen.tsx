@@ -1,28 +1,44 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Badge } from '../components/Badge';
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
-import { IconButton } from '../components/IconButton';
+import { IconButton, type IoniconName } from '../components/IconButton';
 import { ParticipantsModal, type ParticipantCandidate } from '../components/ParticipantsModal';
 import { PriceEntryModal } from '../components/PriceEntryModal';
 import { ContentContainer, Screen } from '../components/Screen';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { VoiceListModal } from '../components/VoiceListModal';
 import type { Person } from '../db/models';
 import { useLanguage } from '../hooks/useLanguage';
 import { t, tCount } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
-import type { ShoppingItem } from '../repositories';
+import type { DraftPersonInput, ShoppingItem } from '../repositories';
 import { useShoppingStore } from '../store/useShoppingStore';
-import { colors, radius, spacing, textStyles } from '../theme';
-import { formatPaise } from '../utils/money';
+import { useTripStore } from '../store/useTripStore';
+import { colors, notebook, radius, spacing, textStyles } from '../theme';
+import { formatDisplayDate } from '../utils/date';
+import { logWarning } from '../utils/errors';
+import { formatPaise, paiseToInput, parseRupeesToPaise } from '../utils/money';
+import { parsePastedList, type ParsedPasteList } from '../utils/pasteParser';
 import { formatQtyWithUnit } from '../utils/quantity';
+import { cleanName } from '../utils/text';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'ShoppingList'>;
 
@@ -68,6 +84,307 @@ function getCandidatesForItem(
   return candidates;
 }
 
+const PRICE_SAVE_DELAY_MS = 450;
+
+/** Blank means ₹0; anything else must be a valid rupee amount. */
+function parsePriceText(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === '') return 0;
+  return parseRupeesToPaise(trimmed);
+}
+
+/** Convert a parsed list into repository batch input, dropping empty people/items. */
+function parsedToDraftPeople(parsed: ParsedPasteList): DraftPersonInput[] {
+  return parsed.people
+    .map((person) => ({
+      name: person.name,
+      items: person.items
+        .filter((item) => cleanName(item.name).length > 0)
+        .map((item) => ({
+          name: item.name,
+          qtyMilli: item.qtyMilli,
+          unit: item.unit,
+          note: null,
+        })),
+    }))
+    .filter((person) => person.items.length > 0);
+}
+
+function countDraftItems(people: DraftPersonInput[]): number {
+  return people.reduce((sum, person) => sum + person.items.length, 0);
+}
+
+interface PriceFieldProps {
+  item: ShoppingItem;
+  disabled: boolean;
+  onCommit: (pricePaise: number) => Promise<boolean>;
+  onOpenKeypad: () => void;
+}
+
+/**
+ * Inline price box beside the item name. Valid typed prices are saved live
+ * (debounced) so the typed value, the running total, and the saved price stay
+ * in sync without needing Done or blur. Writes are serialized per field and
+ * the latest typed value always wins; unparseable text is flagged and reverted
+ * on blur. The keypad button opens the full price sheet for per-unit rates.
+ */
+function PriceField({ item, disabled, onCommit, onOpenKeypad }: PriceFieldProps) {
+  const [text, setText] = useState(() => paiseToInput(item.pricePaise));
+  const [focused, setFocused] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+
+  const textRef = useRef(text);
+  const focusedRef = useRef(false);
+  const savedPriceRef = useRef(item.pricePaise);
+  const lastRequestedRef = useRef(item.pricePaise);
+  const ownPricesRef = useRef<Set<number>>(new Set());
+  const inFlightRef = useRef(false);
+  const queuedPriceRef = useRef<number | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+  const onCommitRef = useRef(onCommit);
+  onCommitRef.current = onCommit;
+
+  const applyText = (value: string) => {
+    textRef.current = value;
+    setText(value);
+  };
+
+  const clearTimer = () => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const drain = async (firstPrice: number) => {
+    inFlightRef.current = true;
+    let next: number | null = firstPrice;
+    while (next !== null) {
+      const requested = next;
+      next = null;
+      queuedPriceRef.current = null;
+      lastRequestedRef.current = requested;
+      ownPricesRef.current.add(requested);
+
+      let ok = false;
+      try {
+        ok = await onCommitRef.current(requested);
+      } catch (error) {
+        logWarning('price.save', error);
+        ok = false;
+      }
+
+      if (ok) {
+        savedPriceRef.current = requested;
+        if (
+          mountedRef.current &&
+          requested === lastRequestedRef.current &&
+          parsePriceText(textRef.current) === requested
+        ) {
+          setInvalid(false);
+        }
+      } else {
+        ownPricesRef.current.delete(requested);
+        if (requested === lastRequestedRef.current) {
+          // Keep the typed text visible; the error banner explains the failure.
+          // Reset so a blur or retry can save it again.
+          lastRequestedRef.current = savedPriceRef.current;
+          if (mountedRef.current) setInvalid(true);
+        }
+      }
+
+      const queued = queuedPriceRef.current;
+      queuedPriceRef.current = null;
+      next = queued;
+    }
+    inFlightRef.current = false;
+  };
+
+  const enqueueCommit = (price: number) => {
+    clearTimer();
+    lastRequestedRef.current = price;
+    if (inFlightRef.current) {
+      queuedPriceRef.current = price;
+      return;
+    }
+    void drain(price);
+  };
+
+  // Sync external price changes (e.g. saved from the keypad sheet). Values
+  // this field itself requested (including superseded in-flight saves) never
+  // overwrite what is typed.
+  useEffect(() => {
+    const own = ownPricesRef.current.delete(item.pricePaise);
+    const changed = item.pricePaise !== savedPriceRef.current;
+    savedPriceRef.current = item.pricePaise;
+    if (!changed || own) return;
+    lastRequestedRef.current = item.pricePaise;
+    if (!focusedRef.current) {
+      textRef.current = paiseToInput(item.pricePaise);
+      setText(textRef.current);
+      setInvalid(false);
+    }
+  }, [item.pricePaise]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimer();
+      // Flush a valid pending value when the field leaves the screen, unless
+      // the item itself was deleted (never save a price to a removed line).
+      const stillExists =
+        useShoppingStore.getState().data?.items.some((entry) => entry.id === item.id) ?? true;
+      if (!stillExists) return;
+      const parsed = parsePriceText(textRef.current);
+      if (parsed === null || parsed === savedPriceRef.current) return;
+      if (parsed === lastRequestedRef.current && queuedPriceRef.current === null) return;
+      enqueueCommit(parsed);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleChange = (value: string) => {
+    applyText(value);
+    const parsed = parsePriceText(value);
+    if (parsed === null) {
+      clearTimer();
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    clearTimer();
+    if (parsed === savedPriceRef.current && parsed === lastRequestedRef.current) {
+      return;
+    }
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      if (parsed === savedPriceRef.current && parsed === lastRequestedRef.current) return;
+      enqueueCommit(parsed);
+    }, PRICE_SAVE_DELAY_MS);
+  };
+
+  const handleFocus = () => {
+    focusedRef.current = true;
+    setFocused(true);
+  };
+
+  const handleBlur = () => {
+    focusedRef.current = false;
+    setFocused(false);
+    clearTimer();
+    const parsed = parsePriceText(textRef.current);
+    if (parsed === null) {
+      applyText(paiseToInput(savedPriceRef.current));
+      setInvalid(false);
+      return;
+    }
+    applyText(paiseToInput(parsed));
+    setInvalid(false);
+    if (parsed !== savedPriceRef.current && parsed !== lastRequestedRef.current) {
+      enqueueCommit(parsed);
+    }
+  };
+
+  const handleSubmitEditing = () => {
+    clearTimer();
+    const parsed = parsePriceText(textRef.current);
+    if (parsed === null) {
+      setInvalid(true);
+      return;
+    }
+    applyText(paiseToInput(parsed));
+    setInvalid(false);
+    if (parsed !== savedPriceRef.current && parsed !== lastRequestedRef.current) {
+      enqueueCommit(parsed);
+    }
+  };
+
+  return (
+    <View
+      style={[
+        styles.priceBox,
+        focused && styles.priceBoxFocused,
+        invalid && styles.priceBoxInvalid,
+      ]}
+    >
+      <Text style={styles.priceRupee}>₹</Text>
+      <TextInput
+        value={text}
+        onChangeText={handleChange}
+        editable={!disabled}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        onSubmitEditing={handleSubmitEditing}
+        placeholder={t('shopping.pricePlaceholder')}
+        placeholderTextColor={colors.textMuted}
+        keyboardType="decimal-pad"
+        returnKeyType="done"
+        blurOnSubmit={false}
+        selectTextOnFocus
+        style={[styles.priceInput, disabled && styles.disabled]}
+        accessibilityLabel={t('shopping.priceInputLabel', { name: item.name })}
+      />
+      <Pressable
+        onPress={onOpenKeypad}
+        disabled={disabled}
+        hitSlop={4}
+        accessibilityRole="button"
+        accessibilityLabel={t('shopping.priceMore', { name: item.name })}
+        style={({ pressed }) => [
+          styles.priceMoreButton,
+          pressed && !disabled && styles.priceButtonPressed,
+          disabled && styles.disabled,
+        ]}
+      >
+        <Ionicons name="keypad-outline" size={18} color={colors.accent} />
+      </Pressable>
+    </View>
+  );
+}
+
+interface ActionNotice {
+  tone: 'success' | 'error' | 'info';
+  message: string;
+}
+
+interface ToolButtonProps {
+  icon: IoniconName;
+  label: string;
+  onPress: () => void;
+  testID: string;
+  loading?: boolean;
+}
+
+/** Compact labelled action for the workspace's list-import toolbar. */
+function ToolButton({ icon, label, onPress, testID, loading = false }: ToolButtonProps) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={loading}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: loading, busy: loading }}
+      testID={testID}
+      style={({ pressed }) => [
+        styles.toolButton,
+        pressed && !loading && styles.toolButtonPressed,
+        loading && styles.disabled,
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={colors.accent} />
+      ) : (
+        <Ionicons name={icon} size={20} color={colors.accent} />
+      )}
+      <Text style={styles.toolButtonLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 interface ShoppingItemCardProps {
   item: ShoppingItem;
   candidates: ParticipantCandidate[];
@@ -75,7 +392,10 @@ interface ShoppingItemCardProps {
   showParticipants: boolean;
   disabled: boolean;
   onToggle: () => void;
-  onPressPrice: () => void;
+  onPriceCommit: (pricePaise: number) => Promise<boolean>;
+  onOpenPriceKeypad: () => void;
+  onEditItem?: () => void;
+  onDelete: () => void;
   onPressParticipants: () => void;
 }
 
@@ -85,7 +405,10 @@ function ShoppingItemCard({
   showParticipants,
   disabled,
   onToggle,
-  onPressPrice,
+  onPriceCommit,
+  onOpenPriceKeypad,
+  onEditItem,
+  onDelete,
   onPressParticipants,
 }: ShoppingItemCardProps) {
   const bought = item.bought;
@@ -116,12 +439,22 @@ function ShoppingItemCard({
 
         <View style={styles.itemInfo}>
           <View style={styles.nameRow}>
-            <Text
-              style={[styles.itemName, bought && styles.itemNameBought]}
-              numberOfLines={1}
+            <Pressable
+              onPress={onEditItem}
+              disabled={!onEditItem || disabled}
+              accessibilityRole={onEditItem ? 'button' : undefined}
+              accessibilityLabel={
+                onEditItem ? t('shopping.editItemLabel', { name: item.name }) : undefined
+              }
+              style={styles.namePress}
             >
-              {item.name}
-            </Text>
+              <Text
+                style={[styles.itemName, bought && styles.itemNameBought]}
+                numberOfLines={2}
+              >
+                {item.name}
+              </Text>
+            </Pressable>
             {item.participants.length > 1 ? (
               <Badge label={tCount('shopping.sharedCount', item.participants.length)} tone="accent" />
             ) : null}
@@ -129,55 +462,65 @@ function ShoppingItemCard({
           <Text style={styles.itemQty}>{formatQtyWithUnit(item.totalQtyMilli, item.unit)}</Text>
         </View>
 
+        <PriceField
+          item={item}
+          disabled={disabled}
+          onCommit={onPriceCommit}
+          onOpenKeypad={onOpenPriceKeypad}
+        />
+      </View>
+
+      <View style={styles.itemFooter}>
+        {showParticipants ? (
+          <Pressable
+            onPress={canEditPeople ? onPressParticipants : undefined}
+            disabled={!canEditPeople || disabled}
+            accessibilityRole={canEditPeople ? 'button' : undefined}
+            accessibilityLabel={
+              canEditPeople ? `${t('shopping.editPeople')}: ${item.name}` : undefined
+            }
+            style={({ pressed }) => [
+              styles.peopleRow,
+              canEditPeople && pressed && !disabled && styles.peopleRowPressed,
+            ]}
+          >
+            <Ionicons name="people-outline" size={16} color={colors.textSecondary} />
+            <Text style={styles.peopleText} numberOfLines={2}>
+              {participantSummary}
+            </Text>
+            {canEditPeople ? (
+              <View style={styles.editPeopleHint}>
+                <Text style={styles.editPeopleLabel}>{t('shopping.editPeople')}</Text>
+                <Ionicons name="chevron-forward" size={15} color={colors.accent} />
+              </View>
+            ) : null}
+          </Pressable>
+        ) : null}
         <Pressable
-          onPress={onPressPrice}
+          onPress={onDelete}
           disabled={disabled}
           accessibilityRole="button"
-          accessibilityLabel={t('shopping.priceLabelFor', { name: item.name })}
+          accessibilityLabel={t('shopping.deleteItem', { name: item.name })}
+          accessibilityState={{ disabled }}
+          hitSlop={4}
           style={({ pressed }) => [
-            styles.priceButton,
-            item.pricePaise > 0 && styles.priceButtonSet,
-            pressed && !disabled && styles.priceButtonPressed,
+            styles.deleteButton,
+            pressed && !disabled && styles.deleteButtonPressed,
             disabled && styles.disabled,
           ]}
         >
-          <Ionicons name="pricetag-outline" size={15} color={colors.accent} />
-          <Text style={styles.priceText} numberOfLines={1}>
-            {item.pricePaise > 0 ? formatPaise(item.pricePaise) : t('shopping.setPrice')}
-          </Text>
+          <Ionicons name="trash-outline" size={17} color={colors.danger} />
+          <Text style={styles.deleteButtonLabel}>{t('shopping.deleteAction')}</Text>
         </Pressable>
       </View>
-
-      {showParticipants ? (
-        <Pressable
-          onPress={canEditPeople ? onPressParticipants : undefined}
-          disabled={!canEditPeople || disabled}
-          accessibilityRole={canEditPeople ? 'button' : undefined}
-          accessibilityLabel={
-            canEditPeople ? `${t('shopping.editPeople')}: ${item.name}` : undefined
-          }
-          style={({ pressed }) => [
-            styles.peopleRow,
-            canEditPeople && pressed && !disabled && styles.peopleRowPressed,
-          ]}
-        >
-          <Ionicons name="people-outline" size={16} color={colors.textSecondary} />
-          <Text style={styles.peopleText} numberOfLines={2}>
-            {participantSummary}
-          </Text>
-          {canEditPeople ? (
-            <View style={styles.editPeopleHint}>
-              <Text style={styles.editPeopleLabel}>{t('shopping.editPeople')}</Text>
-              <Ionicons name="chevron-forward" size={15} color={colors.accent} />
-            </View>
-          ) : null}
-        </Pressable>
-      ) : null}
     </Card>
   );
 }
 
-/** Shopping mode: merged purchase lines, prices, tick-offs, extras, split preview. */
+/**
+ * Market slip workspace: add items, tick them off, put the price beside each
+ * one, view totals, and print the slip — all on one screen.
+ */
 export function ShoppingListScreen({ navigation, route }: Props) {
   useLanguage();
 
@@ -190,24 +533,57 @@ export function ShoppingListScreen({ navigation, route }: Props) {
   const loadShopping = useShoppingStore((state) => state.loadShopping);
   const updatePrice = useShoppingStore((state) => state.updatePrice);
   const toggleBought = useShoppingStore((state) => state.toggleBought);
+  const deleteGroup = useShoppingStore((state) => state.deleteGroup);
   const setParticipants = useShoppingStore((state) => state.setParticipants);
+  const addQuickItem = useShoppingStore((state) => state.addQuickItem);
+  const addPeopleToTrip = useShoppingStore((state) => state.addPeopleToTrip);
   const clearError = useShoppingStore((state) => state.clearError);
+  const catalogNames = useTripStore((state) => state.catalogNames);
+  const loadCatalogNames = useTripStore((state) => state.loadCatalogNames);
 
   const [priceItemId, setPriceItemId] = useState<string | null>(null);
   const [participantsItemId, setParticipantsItemId] = useState<string | null>(null);
+  const [newItemName, setNewItemName] = useState('');
+  const [addError, setAddError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [actionNotice, setActionNotice] = useState<ActionNotice | null>(null);
+  const addInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keyboardFocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       void loadShopping(tripId);
-    }, [loadShopping, tripId]),
+      void loadCatalogNames();
+    }, [loadShopping, loadCatalogNames, tripId]),
+  );
+
+  useEffect(
+    () => () => {
+      if (noticeTimerRef.current !== null) clearTimeout(noticeTimerRef.current);
+      if (keyboardFocusTimerRef.current !== null) clearTimeout(keyboardFocusTimerRef.current);
+    },
+    [],
   );
 
   const closePriceModal = useCallback(() => setPriceItemId(null), []);
   const closeParticipantsModal = useCallback(() => setParticipantsItemId(null), []);
 
+  const showActionNotice = useCallback((notice: ActionNotice) => {
+    if (noticeTimerRef.current !== null) clearTimeout(noticeTimerRef.current);
+    setActionNotice(notice);
+    noticeTimerRef.current = setTimeout(() => {
+      noticeTimerRef.current = null;
+      setActionNotice(null);
+    }, 6000);
+  }, []);
+
   const shopping = data?.trip.id === tripId ? data : null;
   const items = shopping?.items ?? [];
   const people = shopping?.people ?? [];
+  const knownPeople = useMemo(() => people.map((person) => person.name), [people]);
 
   const priceItem = priceItemId ? (items.find((item) => item.id === priceItemId) ?? null) : null;
   const participantsItem = participantsItemId
@@ -218,9 +594,8 @@ export function ShoppingListScreen({ navigation, route }: Props) {
       ? getCandidatesForItem(participantsItem, items, people)
       : [];
 
-  const handlePriceSubmit = async (pricePaise: number) => {
-    if (!priceItemId) return;
-    await updatePrice(tripId, priceItemId, pricePaise);
+  const handlePriceSubmit = async (itemId: string, pricePaise: number) => {
+    await updatePrice(tripId, itemId, pricePaise);
     // Close either way so any error is visible in the banner behind the sheet.
     setPriceItemId(null);
   };
@@ -230,6 +605,141 @@ export function ShoppingListScreen({ navigation, route }: Props) {
     await setParticipants(tripId, participantsItemId, personIds);
     setParticipantsItemId(null);
   };
+
+  const confirmDeleteItem = (item: ShoppingItem) => {
+    Alert.alert(
+      t('shopping.deleteItemTitle'),
+      t('shopping.deleteItemMessage', { name: item.name }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => {
+            void deleteGroup(tripId, item.id).then((ok) => {
+              if (ok) {
+                showActionNotice({
+                  tone: 'success',
+                  message: t('shopping.itemDeleted', { name: item.name }),
+                });
+              }
+            });
+          },
+        },
+      ],
+    );
+  };
+
+  const handleQuickAdd = async () => {
+    const cleaned = cleanName(newItemName);
+    if (!cleaned) {
+      setAddError(t('shopping.addRequired'));
+      return;
+    }
+    if (adding) return;
+    setAdding(true);
+    setAddError(null);
+    const ok = await addQuickItem(
+      tripId,
+      people[0]?.id ?? null,
+      { name: cleaned, qtyMilli: 1000, unit: 'piece', note: null },
+      t('paste.me'),
+    );
+    setAdding(false);
+    if (ok) {
+      setNewItemName('');
+      addInputRef.current?.focus();
+    }
+  };
+
+  const handlePaste = async () => {
+    if (pasting) return;
+    setPasting(true);
+    try {
+      const clip = (await Clipboard.getStringAsync()) ?? '';
+      if (clip.trim() === '') {
+        showActionNotice({ tone: 'error', message: t('shopping.clipboardEmpty') });
+        return;
+      }
+      const parsed = parsePastedList(clip, {
+        catalog: catalogNames,
+        knownPeople,
+        defaultPersonName: t('paste.me'),
+      });
+      const draftPeople = parsedToDraftPeople(parsed);
+      const itemCount = countDraftItems(draftPeople);
+
+      // Clean parse: add straight to the open slip. Anything ambiguous,
+      // unrecognised, or empty goes to the Paste screen for review.
+      if (itemCount > 0 && parsed.unassigned.length === 0) {
+        const ok = await addPeopleToTrip(tripId, draftPeople);
+        if (ok) {
+          showActionNotice({
+            tone: 'success',
+            message: tCount('shopping.pasteAdded', itemCount),
+          });
+        }
+        return;
+      }
+
+      navigation.navigate('PasteList', { tripId, initialText: clip });
+    } catch (error) {
+      logWarning('shopping.paste', error);
+      showActionNotice({ tone: 'error', message: t('shopping.clipboardError') });
+    } finally {
+      setPasting(false);
+    }
+  };
+
+  const handleScan = () => {
+    navigation.navigate('ScanList', { tripId });
+  };
+
+  const handleVoiceAdd = async (
+    parsed: ParsedPasteList,
+    normalizedText: string,
+  ): Promise<boolean> => {
+    // Mirror the Paste flow: if any spoken line was unclear, send the
+    // transcript to the Paste review screen so nothing is silently dropped.
+    if (parsed.unassigned.length > 0) {
+      setVoiceOpen(false);
+      navigation.navigate('PasteList', { tripId, initialText: normalizedText });
+      return true;
+    }
+    const draftPeople = parsedToDraftPeople(parsed);
+    const itemCount = countDraftItems(draftPeople);
+    if (itemCount === 0) return false;
+    const ok = await addPeopleToTrip(tripId, draftPeople);
+    if (ok) {
+      setVoiceOpen(false);
+      showActionNotice({
+        tone: 'success',
+        message: tCount('shopping.voiceAdded', itemCount),
+      });
+    }
+    return ok;
+  };
+
+  const handleUseKeyboardMic = () => {
+    setVoiceOpen(false);
+    showActionNotice({ tone: 'info', message: t('shopping.keyboardMicHint') });
+    if (keyboardFocusTimerRef.current !== null) clearTimeout(keyboardFocusTimerRef.current);
+    keyboardFocusTimerRef.current = setTimeout(() => {
+      keyboardFocusTimerRef.current = null;
+      addInputRef.current?.focus();
+    }, 320);
+  };
+
+  const autoFocusedRef = useRef(false);
+  useEffect(() => {
+    if (!shopping || items.length > 0 || autoFocusedRef.current) return;
+    // On an empty slip, put the cursor in the add box so typing starts right away.
+    const timer = setTimeout(() => {
+      autoFocusedRef.current = true;
+      addInputRef.current?.focus();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [shopping, items.length]);
 
   if (!shopping) {
     return (
@@ -270,18 +780,133 @@ export function ShoppingListScreen({ navigation, route }: Props) {
     <Screen>
       <ContentContainer>
         <ScreenHeader
-          title={t('shopping.title')}
-          subtitle={shopping.trip.title}
+          title={shopping.trip.title}
+          subtitle={formatDisplayDate(shopping.trip.date)}
           onBack={() => navigation.goBack()}
           right={
-            <IconButton
-              icon="receipt-outline"
-              onPress={() => navigation.navigate('SlipPreview', { tripId })}
-              accessibilityLabel={t('slip.title')}
-              variant="surface"
-            />
+            <>
+              <IconButton
+                icon="people-outline"
+                onPress={() => navigation.navigate('TripDetail', { tripId })}
+                accessibilityLabel={t('shopping.openDetails')}
+                variant="surface"
+              />
+              <IconButton
+                icon="pencil-outline"
+                onPress={() => navigation.navigate('TripForm', { tripId })}
+                accessibilityLabel={t('tripForm.editTitle')}
+                variant="surface"
+              />
+            </>
           }
         />
+      </ContentContainer>
+
+      <ContentContainer style={styles.quickAddWrap}>
+        <View style={styles.quickAddRow}>
+          <View style={styles.quickAddInputWrap}>
+            <Ionicons name="add-circle-outline" size={20} color={colors.accent} />
+            <TextInput
+              ref={addInputRef}
+              value={newItemName}
+              onChangeText={(value) => {
+                setNewItemName(value);
+                if (addError) setAddError(null);
+              }}
+              placeholder={t('shopping.addPlaceholder')}
+              placeholderTextColor={colors.textMuted}
+              style={styles.quickAddInput}
+              selectionColor={colors.accent}
+              cursorColor={colors.accent}
+              autoCapitalize="words"
+              autoCorrect={false}
+              maxLength={80}
+              returnKeyType="done"
+              blurOnSubmit={false}
+              onSubmitEditing={() => void handleQuickAdd()}
+              accessibilityLabel={t('shopping.addLabel')}
+            />
+          </View>
+          <Button
+            label={t('shopping.addButton')}
+            icon="add"
+            onPress={() => void handleQuickAdd()}
+            loading={adding}
+            disabled={adding}
+            fullWidth={false}
+            style={styles.quickAddButton}
+            testID="shopping-quick-add"
+          />
+        </View>
+        {addError ? (
+          <Text style={styles.addError} accessibilityLiveRegion="polite">
+            {addError}
+          </Text>
+        ) : (
+          <Text style={styles.addHint}>{t('shopping.addHint')}</Text>
+        )}
+      </ContentContainer>
+
+      <ContentContainer style={styles.toolsWrap}>
+        <Text style={styles.toolsLabel}>{t('shopping.toolsLabel')}</Text>
+        <View style={styles.toolsRow}>
+          <ToolButton
+            icon="clipboard-outline"
+            label={t('shopping.pasteAction')}
+            onPress={() => void handlePaste()}
+            loading={pasting}
+            testID="shopping-paste"
+          />
+          <ToolButton
+            icon="scan-outline"
+            label={t('shopping.scanAction')}
+            onPress={handleScan}
+            testID="shopping-scan"
+          />
+          <ToolButton
+            icon="mic-outline"
+            label={t('shopping.voiceAction')}
+            onPress={() => setVoiceOpen(true)}
+            testID="shopping-voice"
+          />
+        </View>
+        {actionNotice ? (
+          <View
+            style={[
+              styles.actionNotice,
+              actionNotice.tone === 'success' && styles.actionNoticeSuccess,
+              actionNotice.tone === 'error' && styles.actionNoticeError,
+            ]}
+            accessibilityLiveRegion="polite"
+          >
+            <Ionicons
+              name={
+                actionNotice.tone === 'success'
+                  ? 'checkmark-circle-outline'
+                  : actionNotice.tone === 'error'
+                    ? 'warning-outline'
+                    : 'information-circle-outline'
+              }
+              size={18}
+              color={
+                actionNotice.tone === 'success'
+                  ? colors.success
+                  : actionNotice.tone === 'error'
+                    ? colors.danger
+                    : colors.textSecondary
+              }
+            />
+            <Text
+              style={[
+                styles.actionNoticeText,
+                actionNotice.tone === 'success' && styles.actionNoticeTextSuccess,
+                actionNotice.tone === 'error' && styles.actionNoticeTextError,
+              ]}
+            >
+              {actionNotice.message}
+            </Text>
+          </View>
+        ) : null}
       </ContentContainer>
 
       {error ? (
@@ -293,30 +918,50 @@ export function ShoppingListScreen({ navigation, route }: Props) {
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={[
           styles.listContent,
           items.length === 0 && styles.listContentEmpty,
         ]}
         showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => (
-          <ShoppingItemCard
-            item={item}
-            candidates={getCandidatesForItem(item, items, people)}
-            showParticipants={people.length > 1}
-            disabled={saving}
-            onToggle={() => void toggleBought(tripId, item.id, !item.bought)}
-            onPressPrice={() => setPriceItemId(item.id)}
-            onPressParticipants={() => setParticipantsItemId(item.id)}
-          />
-        )}
+        renderItem={({ item }) => {
+          const itemIds = item.participants.flatMap((participant) => participant.itemIds);
+          const firstParticipant = item.participants[0];
+          const singleItem =
+            itemIds.length === 1 && firstParticipant && firstParticipant.itemIds.length === 1
+              ? { itemId: itemIds[0], personId: firstParticipant.personId }
+              : null;
+          return (
+            <ShoppingItemCard
+              item={item}
+              candidates={getCandidatesForItem(item, items, people)}
+              showParticipants={people.length > 1}
+              disabled={saving}
+              onToggle={() => void toggleBought(tripId, item.id, !item.bought)}
+              onPriceCommit={(pricePaise) => updatePrice(tripId, item.id, pricePaise)}
+              onOpenPriceKeypad={() => setPriceItemId(item.id)}
+              onEditItem={
+                singleItem
+                  ? () =>
+                      navigation.navigate('ItemForm', {
+                        tripId,
+                        personId: singleItem.personId,
+                        itemId: singleItem.itemId,
+                      })
+                  : undefined
+              }
+              onDelete={() => confirmDeleteItem(item)}
+              onPressParticipants={() => setParticipantsItemId(item.id)}
+            />
+          );
+        }}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
           <EmptyState
             icon="cart-outline"
             title={t('shopping.emptyTitle')}
             message={t('shopping.emptyMessage')}
-            actionLabel={t('shopping.emptyAction')}
-            onAction={() => navigation.goBack()}
           />
         }
       />
@@ -365,7 +1010,9 @@ export function ShoppingListScreen({ navigation, route }: Props) {
         item={priceItem}
         loading={saving}
         onCancel={closePriceModal}
-        onSubmit={(pricePaise) => void handlePriceSubmit(pricePaise)}
+        onSubmit={(pricePaise) => {
+          if (priceItem) void handlePriceSubmit(priceItem.id, pricePaise);
+        }}
       />
 
       <ParticipantsModal
@@ -375,6 +1022,15 @@ export function ShoppingListScreen({ navigation, route }: Props) {
         loading={saving}
         onCancel={closeParticipantsModal}
         onSave={(personIds) => void handleParticipantsSave(personIds)}
+      />
+
+      <VoiceListModal
+        visible={voiceOpen}
+        knownPeople={knownPeople}
+        defaultPersonName={t('paste.me')}
+        onCancel={() => setVoiceOpen(false)}
+        onAdd={handleVoiceAdd}
+        onUseKeyboard={handleUseKeyboardMic}
       />
     </Screen>
   );
@@ -391,6 +1047,136 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 680,
     gap: spacing.md,
+  },
+  quickAddWrap: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+    gap: spacing.xs,
+  },
+  quickAddRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  quickAddInputWrap: {
+    flex: 1,
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderLeftWidth: 4,
+    borderLeftColor: notebook.marginRule,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.accentBorder,
+    borderRadius: radius.lg,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.sm,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.22,
+    shadowRadius: 0,
+    shadowOffset: { width: 3, height: 3 },
+    elevation: 3,
+  },
+  quickAddInput: {
+    flex: 1,
+    minHeight: 50,
+    color: colors.textPrimary,
+    fontSize: 16,
+    paddingVertical: spacing.sm,
+  },
+  quickAddButton: {
+    paddingHorizontal: spacing.lg,
+  },
+  addError: {
+    color: colors.danger,
+    fontSize: 13,
+    lineHeight: 18,
+    marginLeft: spacing.xs,
+  },
+  addHint: {
+    ...textStyles.caption,
+    color: colors.textMuted,
+    marginLeft: spacing.xs,
+  },
+  toolsWrap: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+    gap: spacing.xs,
+  },
+  toolsLabel: {
+    ...textStyles.caption,
+    color: colors.accent,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginLeft: spacing.xs,
+  },
+  toolsRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  toolButton: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.2,
+    shadowRadius: 0,
+    shadowOffset: { width: 2, height: 2 },
+    elevation: 2,
+  },
+  toolButtonPressed: {
+    backgroundColor: notebook.highlight,
+    borderColor: colors.accentBorder,
+    transform: [{ scale: 0.97 }],
+  },
+  toolButtonLabel: {
+    color: colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  actionNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  actionNoticeSuccess: {
+    backgroundColor: colors.accentMuted,
+    borderColor: colors.accentBorder,
+  },
+  actionNoticeError: {
+    backgroundColor: colors.dangerMuted,
+    borderColor: colors.dangerBorder,
+  },
+  actionNoticeText: {
+    flex: 1,
+    ...textStyles.secondary,
+    color: colors.textSecondary,
+  },
+  actionNoticeTextSuccess: {
+    color: colors.success,
+  },
+  actionNoticeTextError: {
+    color: colors.danger,
   },
   bannerWrap: {
     paddingHorizontal: spacing.lg,
@@ -414,49 +1200,61 @@ const styles = StyleSheet.create({
   itemCard: {
     padding: spacing.md,
     gap: spacing.md,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.accentBorder,
   },
   itemCardBought: {
     borderColor: colors.borderSubtle,
+    borderLeftColor: colors.borderSubtle,
     backgroundColor: colors.backgroundElevated,
   },
   itemTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   tickButton: {
     width: 44,
     height: 44,
-    borderRadius: radius.md,
+    borderRadius: 10,
     borderWidth: 2,
-    borderColor: colors.textMuted,
+    borderColor: colors.accentBorder,
     backgroundColor: colors.backgroundElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tickButtonChecked: {
     backgroundColor: colors.accent,
-    borderColor: colors.accent,
+    borderColor: colors.accentPressed,
   },
   tickPressed: {
     opacity: 0.75,
+    transform: [{ scale: 0.94 }],
   },
   itemInfo: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
     flexWrap: 'wrap',
+  },
+  namePress: {
+    flexShrink: 1,
   },
   itemName: {
     ...textStyles.heading,
-    flexShrink: 1,
+    backgroundColor: notebook.highlight,
+    paddingHorizontal: 4,
+    borderRadius: 4,
+    overflow: 'hidden',
   },
   itemNameBought: {
     color: colors.textMuted,
+    backgroundColor: colors.transparent,
     textDecorationLine: 'line-through',
   },
   itemQty: {
@@ -465,35 +1263,59 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
-  priceButton: {
+  priceBox: {
     minHeight: 48,
-    maxWidth: 148,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.accentBorder,
-    borderStyle: 'dashed',
-    backgroundColor: colors.accentMuted,
+    width: 124,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs + 2,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: colors.accentBorder,
+    borderBottomWidth: 2.5,
+    backgroundColor: colors.backgroundElevated,
+    paddingLeft: spacing.sm,
+    paddingRight: 2,
   },
-  priceButtonSet: {
-    borderStyle: 'solid',
-    backgroundColor: colors.surfaceHigh,
-    borderColor: colors.border,
+  priceBoxFocused: {
+    borderColor: colors.accent,
+    backgroundColor: notebook.highlight,
+  },
+  priceBoxInvalid: {
+    borderColor: colors.danger,
+  },
+  priceRupee: {
+    color: colors.accent,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  priceInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 46,
+    paddingHorizontal: 4,
+    paddingVertical: 0,
+    color: colors.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  priceMoreButton: {
+    width: 32,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   priceButtonPressed: {
     opacity: 0.75,
   },
-  priceText: {
-    color: colors.accent,
-    fontSize: 15,
-    fontWeight: '700',
-    flexShrink: 1,
+  itemFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: spacing.sm,
   },
   peopleRow: {
+    flex: 1,
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
@@ -522,6 +1344,26 @@ const styles = StyleSheet.create({
   },
   editPeopleLabel: {
     color: colors.accent,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  deleteButton: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
+    backgroundColor: colors.dangerMuted,
+  },
+  deleteButtonPressed: {
+    opacity: 0.75,
+  },
+  deleteButtonLabel: {
+    color: colors.danger,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -554,6 +1396,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
+    backgroundColor: notebook.highlight,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: 6,
+    overflow: 'hidden',
+    borderBottomWidth: 2,
+    borderBottomColor: colors.accentBorder,
   },
   dockRow: {
     flexDirection: 'row',

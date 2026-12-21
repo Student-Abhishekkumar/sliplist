@@ -1,13 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
 import type { ShoppingItem } from '../repositories';
 import { colors, radius, spacing, textStyles } from '../theme';
 import { formatQtyWithUnit } from '../utils/quantity';
+import { BottomSheetModal } from './BottomSheetModal';
 import { Button } from './Button';
-import { IconButton } from './IconButton';
 
 export interface ParticipantCandidate {
   personId: string;
@@ -37,7 +36,6 @@ export function ParticipantsModal({
   onCancel,
   onSave,
 }: ParticipantsModalProps) {
-  const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<string[]>([]);
 
   const itemId = item?.id;
@@ -61,126 +59,74 @@ export function ParticipantsModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel} statusBarTranslucent>
-      <View style={styles.root}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onCancel}
-          accessibilityLabel={t('common.cancel')}
-        />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
-          <View style={styles.sheetHandle} />
-          <View style={styles.headerRow}>
-            <View style={styles.headerText}>
-              <Text style={textStyles.heading}>{t('participants.title')}</Text>
-              <Text style={styles.subtitle} numberOfLines={1}>
-                {t('participants.subtitle', {
-                  item: item.name,
-                  qty: formatQtyWithUnit(item.totalQtyMilli, item.unit),
-                })}
-              </Text>
-            </View>
-            <IconButton
-              icon="close"
-              onPress={onCancel}
-              accessibilityLabel={t('common.close')}
-              variant="surface"
-              iconSize={20}
-            />
-          </View>
+    <BottomSheetModal
+      visible={visible}
+      title={t('participants.title')}
+      subtitle={t('participants.subtitle', {
+        item: item.name,
+        qty: formatQtyWithUnit(item.totalQtyMilli, item.unit),
+      })}
+      onClose={onCancel}
+      sheetStyle={styles.sheet}
+    >
+      <Text style={styles.hint}>{t('participants.hint')}</Text>
 
-          <Text style={styles.hint}>{t('participants.hint')}</Text>
+      <ScrollView
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {candidates.map((candidate) => {
+          const checked = selected.includes(candidate.personId);
+          return (
+            <Pressable
+              key={candidate.personId}
+              onPress={() => toggle(candidate.personId)}
+              disabled={loading}
+              accessibilityRole="checkbox"
+              accessibilityLabel={`${candidate.personName}, ${t('participants.requestedQty', {
+                qty: formatQtyWithUnit(candidate.qtyMilli, item.unit),
+              })}`}
+              accessibilityState={{ checked, disabled: loading }}
+              style={({ pressed }) => [
+                styles.row,
+                checked && styles.rowChecked,
+                pressed && !loading && styles.rowPressed,
+              ]}
+            >
+              <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
+                {checked ? (
+                  <Ionicons name="checkmark" size={18} color={colors.onAccent} />
+                ) : null}
+              </View>
+              <View style={styles.rowText}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {candidate.personName}
+                </Text>
+                <Text style={styles.qty}>
+                  {t('participants.requestedQty', {
+                    qty: formatQtyWithUnit(candidate.qtyMilli, item.unit),
+                  })}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
 
-          <ScrollView
-            style={styles.list}
-            contentContainerStyle={styles.listContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {candidates.map((candidate) => {
-              const checked = selected.includes(candidate.personId);
-              return (
-                <Pressable
-                  key={candidate.personId}
-                  onPress={() => toggle(candidate.personId)}
-                  disabled={loading}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={candidate.personName}
-                  accessibilityState={{ checked, disabled: loading }}
-                  style={({ pressed }) => [
-                    styles.row,
-                    checked && styles.rowChecked,
-                    pressed && !loading && styles.rowPressed,
-                  ]}
-                >
-                  <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
-                    {checked ? (
-                      <Ionicons name="checkmark" size={18} color={colors.onAccent} />
-                    ) : null}
-                  </View>
-                  <View style={styles.rowText}>
-                    <Text style={styles.name} numberOfLines={1}>
-                      {candidate.personName}
-                    </Text>
-                    <Text style={styles.qty}>
-                      {t('participants.requestedQty', {
-                        qty: formatQtyWithUnit(candidate.qtyMilli, item.unit),
-                      })}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          <Button
-            label={t('participants.save')}
-            icon="checkmark"
-            onPress={() => onSave(selected)}
-            loading={loading}
-          />
-        </View>
-      </View>
-    </Modal>
+      <Button
+        label={t('participants.save')}
+        icon="checkmark"
+        onPress={() => onSave(selected)}
+        loading={loading}
+      />
+    </BottomSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.scrim,
-    justifyContent: 'flex-end',
-  },
   sheet: {
-    backgroundColor: colors.backgroundElevated,
-    borderTopLeftRadius: radius.xxl,
-    borderTopRightRadius: radius.xxl,
-    borderTopWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.sm,
     maxHeight: '82%',
-  },
-  sheetHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: radius.pill,
-    backgroundColor: colors.border,
-    alignSelf: 'center',
-    marginBottom: spacing.md,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  headerText: {
-    flex: 1,
-    paddingRight: spacing.md,
-  },
-  subtitle: {
-    ...textStyles.secondary,
-    marginTop: 2,
   },
   hint: {
     ...textStyles.caption,

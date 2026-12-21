@@ -17,7 +17,9 @@ export type TripsStackParamList = {
   ItemForm:
     | { tripId: string; personId: string; itemId?: string; draftId?: undefined }
     | { draftId: string; personId: string; itemId?: string; tripId?: undefined };
-  PasteList: { tripId?: string; initialTitle?: string; initialDate?: string } | undefined;
+  PasteList:
+    | { tripId?: string; initialTitle?: string; initialDate?: string; initialText?: string }
+    | undefined;
   ScanList: { tripId?: string; initialTitle?: string; initialDate?: string } | undefined;
   ScanReview: { scanId: string };
   ShoppingList: { tripId: string };

@@ -15,7 +15,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import { useShoppingStore } from '../store/useShoppingStore';
-import { colors, spacing, textStyles } from '../theme';
+import { colors, notebook, spacing, textStyles } from '../theme';
 import { formatSignedPaise } from '../utils/money';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'ExtraCharges'>;
@@ -83,6 +83,7 @@ export function ExtraChargesScreen({ navigation, route }: Props) {
                 title={t('extras.emptyTitle')}
                 message={t('extras.emptyMessage')}
                 actionLabel={t('common.back')}
+                actionIcon="arrow-back-outline"
                 onAction={() => navigation.goBack()}
               />
             </View>
@@ -246,6 +247,11 @@ const styles = StyleSheet.create({
   extraLabel: {
     ...textStyles.bodyStrong,
     fontSize: 16,
+    backgroundColor: notebook.highlight,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 4,
+    borderRadius: 4,
+    overflow: 'hidden',
   },
   extraKind: {
     ...textStyles.caption,
@@ -280,6 +286,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
+    backgroundColor: notebook.highlight,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: 6,
+    overflow: 'hidden',
+    borderBottomWidth: 2,
+    borderBottomColor: colors.accentBorder,
   },
   totalAmountDiscount: {
     color: colors.success,

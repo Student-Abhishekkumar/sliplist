@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actionPressed: {
-    backgroundColor: 'rgba(248, 113, 113, 0.16)',
+    backgroundColor: colors.dangerMuted,
   },
   retry: {
     color: colors.danger,

@@ -63,7 +63,7 @@ function SummaryRow({
 }
 
 /**
- * In-app dark store-receipt preview. Also captured to PNG for image/WhatsApp
+ * In-app anime-pop receipt preview. Also captured to PNG for image/WhatsApp
  * sharing, so every receipt element lives inside this view and the background
  * covers the full surface. `src/utils/slipHtml.ts` mirrors this layout for PDF.
  */

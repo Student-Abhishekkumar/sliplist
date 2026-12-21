@@ -27,10 +27,15 @@ export function BottomDock({ children, insetBottom = true }: BottomDockProps) {
 const styles = StyleSheet.create({
   dock: {
     backgroundColor: colors.backgroundElevated,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
+    borderTopWidth: 3,
+    borderTopColor: colors.border,
     paddingTop: spacing.md,
     paddingHorizontal: spacing.lg,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.2,
+    shadowRadius: 0,
+    shadowOffset: { width: 0, height: -3 },
+    elevation: 6,
   },
   inner: {
     width: '100%',

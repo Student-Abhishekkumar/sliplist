@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
-import { colors, spacing, textStyles } from '../theme';
+import { colors, notebook, spacing, textStyles } from '../theme';
 
 interface ScreenHeaderProps {
   title: string;
@@ -13,7 +13,7 @@ interface ScreenHeaderProps {
 
 /**
  * In-screen header (native stack headers are hidden so every screen shares the
- * same AMOLED look and large back target).
+ * same anime-pop look and large back target).
  */
 export function ScreenHeader({ title, subtitle, onBack, right }: ScreenHeaderProps) {
   return (
@@ -30,9 +30,11 @@ export function ScreenHeader({ title, subtitle, onBack, right }: ScreenHeaderPro
         </Pressable>
       ) : null}
       <View style={styles.textWrap}>
-        <Text style={textStyles.display} numberOfLines={1} accessibilityRole="header">
-          {title}
-        </Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.titleHighlight} numberOfLines={1} accessibilityRole="header">
+            {title}
+          </Text>
+        </View>
         {subtitle ? (
           <Text style={styles.subtitle} numberOfLines={1}>
             {subtitle}
@@ -58,9 +60,23 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
   },
+  titleRow: {
+    flexDirection: 'row',
+  },
+  titleHighlight: {
+    ...textStyles.display,
+    flexShrink: 1,
+    backgroundColor: notebook.highlight,
+    borderWidth: 2,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 2,
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
   subtitle: {
     ...textStyles.secondary,
-    marginTop: 2,
+    marginTop: 4,
   },
   right: {
     flexDirection: 'row',

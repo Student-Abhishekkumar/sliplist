@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getDatabase } from '../db/database';
 import { t } from '../i18n';
 import { useSettingsStore } from '../store/useSettingsStore';
@@ -21,15 +21,27 @@ export function useBootstrap(): BootstrapResult {
   const [status, setStatus] = useState<BootstrapStatus>('loading');
   const [detail, setDetail] = useState<string | null>(null);
   const hydrateSettings = useSettingsStore((state) => state.hydrate);
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const boot = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setStatus('loading');
     setDetail(null);
     try {
       await getDatabase();
+      if (requestId !== requestIdRef.current || !mountedRef.current) return;
       hydrateSettings();
       setStatus('ready');
     } catch (error) {
+      if (requestId !== requestIdRef.current || !mountedRef.current) return;
       logWarning('Database bootstrap failed', error);
       setDetail(getErrorMessage(error, t('bootstrap.errorMessage')));
       setStatus('error');

@@ -85,7 +85,7 @@ export interface RenderSlipHtmlOptions {
 
 /**
  * Render a slip as a standalone, print-safe HTML document for PDF export
- * (expo-print). Mirrors the in-app dark store-receipt SlipPaper preview using
+ * (expo-print). Mirrors the in-app anime-pop SlipPaper preview using
  * the shared receipt palette: header/logo/meta, item table, totals, UPI QR,
  * note, and "Thank you" footer.
  */

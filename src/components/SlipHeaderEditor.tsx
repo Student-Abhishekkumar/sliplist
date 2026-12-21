@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PAYMENT_MODES, type SlipHideFlags } from '../db/models';
 import { t } from '../i18n';
-import { colors, monoFont, radius, spacing, textStyles } from '../theme';
+import { colors, monoFont, notebook, radius, spacing, textStyles } from '../theme';
 import { formatReceiptDateTime, type SlipHeaderFields } from '../utils/slip';
 import { PAYMENT_MODE_KEYS } from '../utils/slipProfile';
 import { Card } from './Card';
@@ -108,6 +108,7 @@ export function SlipHeaderEditor({
             onChange={(iso) => update('dateTime', iso)}
             showTime={!fields.hideFlags.time}
             error={dateError}
+            disabled={disabled}
           />
 
           <TextField
@@ -232,6 +233,7 @@ export function SlipHeaderEditor({
             onChangeHideFlag={updateHideFlag}
             onToggleGstin={(visible) => update('gstinVisible', visible)}
             hasUpiId={upiId.trim().length > 0}
+            disabled={disabled}
           />
         </View>
       ) : null}
@@ -259,7 +261,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: radius.md,
-    backgroundColor: colors.accentMuted,
+    backgroundColor: notebook.highlight,
     borderWidth: 1,
     borderColor: colors.accentBorder,
     alignItems: 'center',
@@ -298,9 +300,11 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   slipNoBox: {
-    backgroundColor: colors.backgroundElevated,
+    backgroundColor: notebook.highlight,
     borderWidth: 1,
     borderColor: colors.border,
+    borderBottomWidth: 2.5,
+    borderBottomColor: colors.accentBorder,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
@@ -331,6 +335,8 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...textStyles.label,
+    color: colors.accent,
+    fontWeight: '700',
   },
   sectionHint: {
     color: colors.textMuted,

@@ -19,7 +19,7 @@ interface TextFieldProps extends TextInputProps {
   inputStyle?: StyleProp<TextStyle>;
 }
 
-/** High-contrast dark input with focus ring and inline validation message. */
+/** High-contrast light input with a cel-outline border and focus ring. */
 export function TextField({
   label,
   error,
@@ -40,6 +40,8 @@ export function TextField({
       {label ? <Text style={styles.label}>{label}</Text> : null}
       <TextInput
         {...rest}
+        accessibilityLabel={rest.accessibilityLabel ?? label}
+        accessibilityHint={rest.accessibilityHint ?? (error ?? helper)}
         multiline={multiline}
         placeholderTextColor={colors.textMuted}
         selectionColor={colors.accent}
@@ -84,8 +86,10 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 52,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 2,
+    borderBottomWidth: 2,
     borderColor: colors.border,
+    borderBottomColor: colors.accentBorder,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
@@ -99,10 +103,12 @@ const styles = StyleSheet.create({
   },
   inputFocused: {
     borderColor: colors.accent,
+    borderBottomColor: colors.accent,
     backgroundColor: colors.backgroundElevated,
   },
   inputError: {
     borderColor: colors.danger,
+    borderBottomColor: colors.danger,
   },
   error: {
     color: colors.danger,

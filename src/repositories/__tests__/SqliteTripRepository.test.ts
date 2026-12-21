@@ -101,6 +101,19 @@ describe('SqliteTripRepository — trips and people', () => {
     expect(await repo.listHistory()).toEqual([]);
   });
 
+  it('creates a trip with its first person atomically', async () => {
+    const trip = await repo.createTripWithPerson(
+      { title: 'Market slip', date: '2026-12-18' },
+      { name: 'Me' },
+    );
+    const detail = await repo.getTripDetail(trip.id);
+    expect(detail?.people.map((person) => person.name)).toEqual(['Me']);
+    await expect(
+      repo.createTripWithPerson({ title: 'Bad', date: '2026-12-18' }, { name: '' }),
+    ).rejects.toThrow('Enter a name.');
+    expect(await repo.listTrips({ status: 'open' })).toHaveLength(1);
+  });
+
   it('rejects invalid trip input', async () => {
     await expect(repo.createTrip({ title: '   ', date: '2026-12-18' })).rejects.toThrow('Enter a trip name.');
     await expect(repo.createTrip({ title: 'Trip', date: '2026-02-31' })).rejects.toThrow('Pick a valid date.');
@@ -318,6 +331,39 @@ describe('SqliteTripRepository — shopping mode and extras', () => {
     await expect(repo.updateGroupPrice(sugar.id, 100_000_000)).rejects.toThrow('Enter a valid price.');
     await expect(repo.updateGroupPrice('missing', 100)).rejects.toThrow('That item could not be found.');
     await expect(repo.setGroupBought('missing', true)).rejects.toThrow('That item could not be found.');
+  });
+
+  it('deletes a whole shopping group and leaves other lines untouched', async () => {
+    const { trip, rahul, priya, sugar } = await seedThreeWithSugar();
+    await repo.addItem(rahul.id, { name: 'Rice', qtyMilli: 1000, unit: 'kg' });
+    await repo.addItem(priya.id, { name: 'Sugar', qtyMilli: 500, unit: 'piece' });
+    await repo.updateGroupPrice(sugar.id, 10000);
+    await repo.setGroupBought(sugar.id, true);
+
+    expect(
+      await mockDb.getAllAsync('SELECT * FROM items WHERE group_id = ?', sugar.id),
+    ).toHaveLength(3);
+
+    await repo.deleteGroup(sugar.id);
+
+    const data = await repo.getShoppingData(trip.id);
+    expect(data?.items.map((item) => [item.name, item.unit, item.pricePaise])).toEqual([
+      ['Rice', 'kg', 0],
+      ['Sugar', 'piece', 0],
+    ]);
+    expect(
+      await mockDb.getAllAsync('SELECT * FROM items WHERE group_id = ?', sugar.id),
+    ).toHaveLength(0);
+    expect(
+      await mockDb.getAllAsync('SELECT * FROM purchase_groups WHERE id = ?', sugar.id),
+    ).toHaveLength(0);
+    // People and their other requested items stay.
+    expect(data?.people.map((person) => person.name)).toEqual(['Rahul', 'Priya', 'Anu']);
+    expect((await repo.getTripDetail(trip.id))?.people.map((person) => person.items.length)).toEqual([
+      1, 1, 0,
+    ]);
+
+    await expect(repo.deleteGroup('missing')).rejects.toThrow('That item could not be found.');
   });
 
   it('splits an unpriced participant into their own separate line and keeps the price', async () => {

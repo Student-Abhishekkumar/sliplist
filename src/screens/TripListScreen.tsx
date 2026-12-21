@@ -1,6 +1,6 @@
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
@@ -15,18 +15,22 @@ import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import { useTripStore } from '../store/useTripStore';
 import { colors, spacing } from '../theme';
+import { formatDisplayDate, todayIso } from '../utils/date';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'TripList'>;
 
-/** Home tab: active trips, newest first, with a thumb-reach "New trip" button. */
+/** Home tab: active slips, newest first, with a one-tap "New slip" button. */
 export function TripListScreen({ navigation }: Props) {
   useLanguage();
 
   const trips = useTripStore((state) => state.trips);
   const loading = useTripStore((state) => state.tripsLoading);
+  const saving = useTripStore((state) => state.saving);
   const error = useTripStore((state) => state.error);
   const loadTrips = useTripStore((state) => state.loadTrips);
+  const createMarketSlip = useTripStore((state) => state.createMarketSlip);
   const clearError = useTripStore((state) => state.clearError);
+  const [creating, setCreating] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -34,9 +38,27 @@ export function TripListScreen({ navigation }: Props) {
     }, [loadTrips]),
   );
 
-  const goNew = useCallback(() => {
-    navigation.navigate('TripForm');
-  }, [navigation]);
+  // One tap creates today's slip with a default "Me" person and opens it
+  // ready for typing items. The slip can be renamed inside.
+  const goNew = useCallback(async () => {
+    if (creating || saving) return;
+    setCreating(true);
+    try {
+      const date = todayIso();
+      const trip = await createMarketSlip(
+        {
+          title: `${t('trips.defaultTitle')} · ${formatDisplayDate(date)}`,
+          date,
+        },
+        t('paste.me'),
+      );
+      if (trip) {
+        navigation.navigate('ShoppingList', { tripId: trip.id });
+      }
+    } finally {
+      setCreating(false);
+    }
+  }, [creating, saving, createMarketSlip, navigation]);
 
   const showInitialLoader = loading && trips.length === 0;
 
@@ -75,7 +97,7 @@ export function TripListScreen({ navigation }: Props) {
             <TripCard
               trip={item}
               showStatus
-              onPress={() => navigation.navigate('TripDetail', { tripId: item.id })}
+              onPress={() => navigation.navigate('ShoppingList', { tripId: item.id })}
             />
           )}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
@@ -99,14 +121,21 @@ export function TripListScreen({ navigation }: Props) {
               title={t('trips.emptyTitle')}
               message={t('trips.emptyMessage')}
               actionLabel={t('trips.emptyAction')}
-              onAction={goNew}
+              onAction={() => void goNew()}
             />
           }
         />
       )}
 
       <BottomDock insetBottom={false}>
-        <Button label={t('trips.newTrip')} icon="add" onPress={goNew} />
+        <Button
+          label={t('trips.newTrip')}
+          icon="add"
+          onPress={() => void goNew()}
+          loading={creating}
+          disabled={saving && !creating}
+          testID="home-new-slip"
+        />
       </BottomDock>
     </Screen>
   );

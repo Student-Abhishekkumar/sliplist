@@ -1,7 +1,10 @@
 import { create } from 'zustand';
+import { t } from '../i18n';
 import {
   tripRepository,
   type CreateExtraInput,
+  type CreateItemInput,
+  type DraftPersonInput,
   type ShoppingData,
   type UpdateExtraInput,
 } from '../repositories';
@@ -19,7 +22,23 @@ export interface ShoppingStoreState {
 
   updatePrice: (tripId: string, groupId: string, pricePaise: number) => Promise<boolean>;
   toggleBought: (tripId: string, groupId: string, bought: boolean) => Promise<boolean>;
+  deleteGroup: (tripId: string, groupId: string) => Promise<boolean>;
   setParticipants: (tripId: string, groupId: string, personIds: string[]) => Promise<boolean>;
+  /**
+   * Quick-add one item while shopping. Uses the given person when present,
+   * otherwise creates a default person (e.g. "Me") first.
+   */
+  addQuickItem: (
+    tripId: string,
+    personId: string | null,
+    input: CreateItemInput,
+    defaultPersonName: string,
+  ) => Promise<boolean>;
+  /**
+   * Bulk-add parsed/voice/clipboard people and items to an existing slip in
+   * one transaction, then refresh the shopping snapshot.
+   */
+  addPeopleToTrip: (tripId: string, people: DraftPersonInput[]) => Promise<boolean>;
 
   addExtra: (tripId: string, input: CreateExtraInput) => Promise<boolean>;
   updateExtra: (tripId: string, extraId: string, input: UpdateExtraInput) => Promise<boolean>;
@@ -32,22 +51,39 @@ async function fetchShopping(tripId: string): Promise<ShoppingData | null> {
 }
 
 export const useShoppingStore = create<ShoppingStoreState>()((set) => {
-  // Shared helper for mutations: toggle saving, run the write, reload data.
-  const mutate = async (
+  // Mutations are serialized so rapid live price edits, ticks, and bulk adds
+  // never race their SQLite writes or overwrite each other's reloaded snapshot.
+  let pendingMutations = 0;
+  let mutationQueue: Promise<unknown> = Promise.resolve();
+
+  const mutate = (
     tripId: string,
     action: () => Promise<void>,
     fallbackMessage: string,
   ): Promise<boolean> => {
+    pendingMutations += 1;
     set({ saving: true, error: null });
-    try {
-      await action();
-      const data = await fetchShopping(tripId);
-      set({ data, saving: false });
-      return true;
-    } catch (error) {
-      set({ saving: false, error: getErrorMessage(error, fallbackMessage) });
-      return false;
-    }
+
+    const run = mutationQueue.then(async () => {
+      try {
+        await action();
+        const data = await fetchShopping(tripId);
+        set({ data });
+        return true;
+      } catch (error) {
+        set({ error: getErrorMessage(error, fallbackMessage) });
+        return false;
+      } finally {
+        pendingMutations -= 1;
+        if (pendingMutations === 0) set({ saving: false });
+      }
+    });
+
+    mutationQueue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   };
 
   return {
@@ -69,7 +105,11 @@ export const useShoppingStore = create<ShoppingStoreState>()((set) => {
       }));
       try {
         const data = await fetchShopping(tripId);
-        set({ data, loading: false });
+        set({
+          data,
+          loading: false,
+          ...(data === null ? { error: t('shopping.notFoundMessage') } : {}),
+        });
       } catch (error) {
         set({ loading: false, error: getErrorMessage(error, 'Could not load the shopping list.') });
       }
@@ -89,11 +129,39 @@ export const useShoppingStore = create<ShoppingStoreState>()((set) => {
         'Could not update the item.',
       ),
 
+    deleteGroup: (tripId, groupId) =>
+      mutate(
+        tripId,
+        () => tripRepository.deleteGroup(groupId),
+        'Could not remove the item.',
+      ),
+
     setParticipants: (tripId, groupId, personIds) =>
       mutate(
         tripId,
         () => tripRepository.setGroupParticipants(groupId, personIds),
         'Could not save the people.',
+      ),
+
+    addQuickItem: (tripId, personId, input, defaultPersonName) =>
+      mutate(
+        tripId,
+        async () => {
+          let targetPersonId = personId;
+          if (!targetPersonId) {
+            const person = await tripRepository.addPerson(tripId, { name: defaultPersonName });
+            targetPersonId = person.id;
+          }
+          await tripRepository.addItem(targetPersonId, input);
+        },
+        'Could not add the item.',
+      ),
+
+    addPeopleToTrip: (tripId, people) =>
+      mutate(
+        tripId,
+        () => tripRepository.addPeopleToTrip(tripId, people),
+        'Could not add the list to this slip.',
       ),
 
     addExtra: (tripId, input) =>

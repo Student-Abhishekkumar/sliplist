@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t, tCount } from '../i18n';
 import type { TripSummary } from '../repositories';
-import { colors, radius, spacing, textStyles } from '../theme';
+import { colors, notebook, radius, spacing, textStyles } from '../theme';
 import { formatDisplayDate } from '../utils/date';
 import { Badge } from './Badge';
 
@@ -26,9 +26,11 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
     >
       <View style={styles.body}>
         <View style={styles.titleRow}>
-          <Text style={styles.title} numberOfLines={1}>
-            {trip.title}
-          </Text>
+          <View style={styles.titleWrap}>
+            <Text style={styles.title} numberOfLines={1}>
+              {trip.title}
+            </Text>
+          </View>
           {showStatus ? (
             <Badge
               label={isOpen ? t('trips.statusOpen') : t('trips.statusCompleted')}
@@ -39,15 +41,15 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
 
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
-            <Ionicons name="calendar-outline" size={14} color={colors.textSecondary} />
+            <Ionicons name="calendar-outline" size={14} color={colors.accent} />
             <Text style={styles.metaText}>{formatDisplayDate(trip.date)}</Text>
           </View>
           <View style={styles.metaItem}>
-            <Ionicons name="people-outline" size={14} color={colors.textSecondary} />
+            <Ionicons name="people-outline" size={14} color={colors.accent} />
             <Text style={styles.metaText}>{tCount('trips.peopleCount', trip.peopleCount)}</Text>
           </View>
           <View style={styles.metaItem}>
-            <Ionicons name="cart-outline" size={14} color={colors.textSecondary} />
+            <Ionicons name="cart-outline" size={14} color={colors.accent} />
             <Text style={styles.metaText}>{tCount('trips.itemCount', trip.itemCount)}</Text>
           </View>
         </View>
@@ -58,7 +60,9 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
           </Text>
         ) : null}
       </View>
-      <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+      <View style={styles.chevron}>
+        <Ionicons name="chevron-forward" size={18} color={colors.accent} />
+      </View>
     </Pressable>
   );
 }
@@ -66,17 +70,24 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    borderWidth: 1,
+    borderRadius: radius.lg,
+    borderWidth: 2,
     borderColor: colors.border,
+    borderLeftWidth: 5,
+    borderLeftColor: notebook.marginRule,
     padding: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.28,
+    shadowRadius: 0,
+    shadowOffset: { width: 4, height: 4 },
+    elevation: 4,
   },
   pressed: {
     backgroundColor: colors.surfaceHigh,
-    borderColor: colors.border,
+    transform: [{ scale: 0.99 }],
   },
   body: {
     flex: 1,
@@ -87,9 +98,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  titleWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
   title: {
     ...textStyles.heading,
-    flex: 1,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    backgroundColor: notebook.highlight,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+    overflow: 'hidden',
   },
   metaRow: {
     flexDirection: 'row',
@@ -97,6 +118,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     columnGap: spacing.md,
     rowGap: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    paddingTop: spacing.sm,
   },
   metaItem: {
     flexDirection: 'row',
@@ -111,5 +135,13 @@ const styles = StyleSheet.create({
   people: {
     ...textStyles.caption,
     color: colors.textSecondary,
+  },
+  chevron: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accentMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

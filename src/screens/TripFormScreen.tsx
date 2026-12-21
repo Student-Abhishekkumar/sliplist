@@ -47,8 +47,7 @@ export function TripFormScreen({ navigation, route }: Props) {
   const saving = useTripStore((state) => state.saving);
   const error = useTripStore((state) => state.error);
   const loadTrip = useTripStore((state) => state.loadTrip);
-  const createTrip = useTripStore((state) => state.createTrip);
-  const addPerson = useTripStore((state) => state.addPerson);
+  const createMarketSlip = useTripStore((state) => state.createMarketSlip);
   const updateTrip = useTripStore((state) => state.updateTrip);
   const deleteTrip = useTripStore((state) => state.deleteTrip);
   const clearError = useTripStore((state) => state.clearError);
@@ -64,6 +63,7 @@ export function TripFormScreen({ navigation, route }: Props) {
   const [initialized, setInitialized] = useState(!isExistingMode);
   const [requested, setRequested] = useState(false);
   const requestedRef = useRef(false);
+  const submitLockRef = useRef(false);
 
   useEffect(() => {
     clearError();
@@ -98,6 +98,7 @@ export function TripFormScreen({ navigation, route }: Props) {
   }, [isDraft, initialized, draft, draftId]);
 
   const handleSave = useCallback(async () => {
+    if (submitLockRef.current) return;
     const cleanedTitle = cleanName(title);
     const titleValid = cleanedTitle.length > 0;
     const dateValid = isValidIsoDate(date);
@@ -106,25 +107,27 @@ export function TripFormScreen({ navigation, route }: Props) {
     setDateError(dateValid ? null : t('tripForm.dateInvalid'));
     if (!titleValid || !dateValid) return;
 
-    if (isDraft && draftId) {
-      if (!draft || draft.id !== draftId) return;
-      updateDraftTrip(draftId, { title: cleanedTitle, date });
-      navigation.goBack();
-      return;
-    }
+    submitLockRef.current = true;
+    try {
+      if (isDraft && draftId) {
+        if (!draft || draft.id !== draftId) return;
+        updateDraftTrip(draftId, { title: cleanedTitle, date });
+        navigation.goBack();
+        return;
+      }
 
-    if (isEdit && tripId) {
-      const ok = await updateTrip(tripId, { title: cleanedTitle, date });
-      if (ok) navigation.goBack();
-      return;
-    }
+      if (isEdit && tripId) {
+        const ok = await updateTrip(tripId, { title: cleanedTitle, date });
+        if (ok) navigation.goBack();
+        return;
+      }
 
-    const trip = await createTrip({ title: cleanedTitle, date });
-    if (trip) {
-      // A market slip starts with "Me" so items can be added immediately.
-      // Shared slips can add or replace people from the slip screen.
-      await addPerson(trip.id, { name: t('paste.me'), phone: null });
-      navigation.replace('TripDetail', { tripId: trip.id });
+      const trip = await createMarketSlip({ title: cleanedTitle, date }, t('paste.me'));
+      if (trip) {
+        navigation.replace('TripDetail', { tripId: trip.id });
+      }
+    } finally {
+      submitLockRef.current = false;
     }
   }, [
     title,
@@ -136,8 +139,7 @@ export function TripFormScreen({ navigation, route }: Props) {
     isEdit,
     tripId,
     updateTrip,
-    createTrip,
-    addPerson,
+    createMarketSlip,
     navigation,
   ]);
 
@@ -194,6 +196,7 @@ export function TripFormScreen({ navigation, route }: Props) {
             title={t('paste.draftNotFoundTitle')}
             message={t('paste.draftNotFoundMessage')}
             actionLabel={t('common.back')}
+            actionIcon="arrow-back-outline"
             onAction={() => navigation.goBack()}
             style={styles.centered}
           />
@@ -224,14 +227,23 @@ export function TripFormScreen({ navigation, route }: Props) {
             <ActivityIndicator color={colors.accent} size="large" />
           </View>
         ) : (
-          <EmptyState
-            icon="receipt-outline"
-            title={t('tripDetail.notFoundTitle')}
-            message={t('tripDetail.notFoundMessage')}
-            actionLabel={t('trips.title')}
-            onAction={() => navigation.popToTop()}
-            style={styles.centered}
-          />
+          <View style={styles.stateWrap}>
+            {error ? (
+              <ErrorBanner
+                message={error}
+                onRetry={tripId ? () => void loadTrip(tripId) : undefined}
+              />
+            ) : null}
+            <EmptyState
+              icon="receipt-outline"
+              title={t('tripDetail.notFoundTitle')}
+              message={t('tripDetail.notFoundMessage')}
+              actionLabel={t('trips.title')}
+              actionIcon="home-outline"
+              onAction={() => navigation.popToTop()}
+              style={styles.centered}
+            />
+          </View>
         )}
       </Screen>
     );
@@ -359,5 +371,12 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  stateWrap: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
   },
 });

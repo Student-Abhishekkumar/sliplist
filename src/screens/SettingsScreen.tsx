@@ -15,7 +15,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useSlipStore } from '../store/useSlipStore';
-import { colors, monoFont, radius, spacing, textStyles } from '../theme';
+import { colors, monoFont, notebook, radius, spacing, textStyles } from '../theme';
 import {
   formatSlipNo,
   normalizeSlipPrefix,
@@ -126,13 +126,14 @@ export function SettingsScreen() {
   const runResetCounter = async (prefix: string) => {
     setNumberingNotice(null);
     setNumberingError(null);
-    if (prefix !== profile.slipPrefix) {
-      // Reset with the typed prefix makes it the active prefix too.
-      updateSlipProfile({ slipPrefix: prefix });
-      setDraft((previous) => ({ ...previous, slipPrefix: prefix }));
-    }
     const result = await resetSlipCounter(prefix);
     if (result) {
+      // Only adopt the typed prefix once the counter reset actually succeeded.
+      if (prefix !== profile.slipPrefix) {
+        updateSlipProfile({ slipPrefix: prefix });
+        setDraft((previous) => ({ ...previous, slipPrefix: prefix }));
+      }
+      setPrefixInput(prefix);
       setNumberingNotice('resetDone');
     } else {
       setNumberingError(useSlipStore.getState().counterError ?? t('settings.resetError'));
@@ -327,6 +328,7 @@ export function SettingsScreen() {
               label={t('settings.prefixLabel')}
               value={prefixInput}
               onChangeText={handlePrefixChange}
+              onBlur={() => setPrefixInput(normalizeSlipPrefix(prefixInput))}
               placeholder={t('settings.prefixPlaceholder')}
               helper={t('settings.prefixHelper')}
               autoCapitalize="characters"
@@ -404,7 +406,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.md,
-    backgroundColor: colors.accentMuted,
+    backgroundColor: notebook.highlight,
     borderWidth: 1,
     borderColor: colors.accentBorder,
     alignItems: 'center',
@@ -425,6 +427,8 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     ...textStyles.label,
+    color: colors.accent,
+    fontWeight: '700',
   },
   sectionHint: {
     color: colors.textMuted,
@@ -452,9 +456,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.divider,
   },
   nextSlipBox: {
-    backgroundColor: colors.backgroundElevated,
+    backgroundColor: notebook.highlight,
     borderWidth: 1,
     borderColor: colors.border,
+    borderBottomWidth: 2.5,
+    borderBottomColor: colors.accentBorder,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,

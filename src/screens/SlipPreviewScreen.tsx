@@ -35,6 +35,7 @@ import {
 import { renderSlipHtml } from '../utils/slipHtml';
 import { readSlipLogoDataUri } from '../utils/slipLogo';
 import { computeTripSplit } from '../utils/split';
+import { toTripSplitInput } from '../utils/splitInput';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'SlipPreview'>;
 type ExportKind = 'pdf' | 'image' | 'whatsapp' | 'print';
@@ -75,7 +76,7 @@ async function stageExportFile(uri: string, filename: string): Promise<string> {
 /**
  * Store-style slip preview for the whole trip or one person. The editable
  * header card saves per-trip overrides (debounced), and PDF/image/WhatsApp
- * exports are built from the same dark receipt as the on-screen preview.
+ * exports are built from the same anime-pop receipt as the on-screen preview.
  */
 export function SlipPreviewScreen({ navigation, route }: Props) {
   useLanguage();
@@ -125,21 +126,7 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
   const shopping = data?.trip.id === tripId ? data : null;
   const split = useMemo(() => {
     if (!shopping) return null;
-    return computeTripSplit({
-      people: shopping.people.map((person) => ({ id: person.id, name: person.name })),
-      purchases: shopping.items.map((item) => ({
-        id: item.id,
-        name: item.name,
-        unit: item.unit,
-        pricePaise: item.pricePaise,
-        participants: item.participants.map((participant) => ({
-          personId: participant.personId,
-          qtyMilli: participant.qtyMilli,
-        })),
-      })),
-      extraChargesPaise: shopping.trip.extraChargesPaise,
-      roundOffMode: shopping.trip.roundOffMode,
-    });
+    return computeTripSplit(toTripSplitInput(shopping));
   }, [shopping]);
 
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(
@@ -148,6 +135,7 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
   const [exporting, setExporting] = useState<ExportKind | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const slipRef = useRef<ComponentRef<typeof View>>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
     if (route.params.personId) {
@@ -202,7 +190,6 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
   const buildDocument = useCallback(
     (headerFields: SlipHeaderFields): SlipDocument | null => {
       if (!shopping || !split || !activeSlip) return null;
-      const unpricedItemCount = shopping.items.filter((item) => item.pricePaise <= 0).length;
 
       const personRecord = selectedPersonId
         ? shopping.people.find((person) => person.id === selectedPersonId) ?? null
@@ -222,6 +209,12 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
       });
 
       if (person && personSplit) {
+        // Only count unpriced items this person actually requested.
+        const unpricedItemCount = shopping.items.filter(
+          (item) =>
+            item.pricePaise <= 0 &&
+            item.participants.some((participant) => participant.personId === personSplit.personId),
+        ).length;
         return buildPersonSlip({
           tripTitle: headerFields.tripTitle,
           tripDate: shopping.trip.date,
@@ -233,6 +226,7 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
         });
       }
 
+      const unpricedItemCount = shopping.items.filter((item) => item.pricePaise <= 0).length;
       return buildTripSlip({
         tripTitle: headerFields.tripTitle,
         tripDate: shopping.trip.date,
@@ -276,20 +270,22 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
       if (!validateSlipFields(snapshot).valid) return false;
 
       const version = editVersionRef.current;
-      setSaveStatus('saving');
+      if (mountedRef.current) setSaveStatus('saving');
       const updated = await saveSlip(tripId, snapshot);
       if (!updated) {
-        setSaveStatus('idle');
+        if (mountedRef.current) setSaveStatus('idle');
         return false;
       }
       if (savedVersionRef.current < version) savedVersionRef.current = version;
-      setSaveStatus(editVersionRef.current === version ? 'saved' : 'idle');
+      if (mountedRef.current) {
+        setSaveStatus(editVersionRef.current === version ? 'saved' : 'idle');
+      }
       return true;
     });
 
     const guarded = task.catch((saveFailure) => {
       logWarning('slip.save', saveFailure);
-      setSaveStatus('idle');
+      if (mountedRef.current) setSaveStatus('idle');
       return false;
     });
     saveQueueRef.current = guarded;
@@ -320,7 +316,9 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
 
   // Best-effort flush if the screen goes away without a beforeRemove event.
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       const snapshot = fieldsRef.current;
       if (!snapshot) return;
       if (editVersionRef.current <= savedVersionRef.current) return;
@@ -342,8 +340,9 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
       if (!dirty) return;
       event.preventDefault();
       awaitingLeaveRef.current = true;
-      void runSave().finally(() => {
+      void runSave().then((saved) => {
         awaitingLeaveRef.current = false;
+        if (!saved) return;
         leavingRef.current = true;
         navigation.dispatch(event.data.action);
       });
@@ -495,6 +494,7 @@ export function SlipPreviewScreen({ navigation, route }: Props) {
                 title={t('slip.notFoundTitle')}
                 message={t('slip.notFoundMessage')}
                 actionLabel={t('common.back')}
+                actionIcon="arrow-back-outline"
                 onAction={() => navigation.goBack()}
               />
             </View>
@@ -673,7 +673,7 @@ const styles = StyleSheet.create({
   },
   modeBar: {
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
+    borderBottomColor: colors.divider,
     paddingBottom: spacing.sm,
   },
   modeContent: {
@@ -687,9 +687,15 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 380,
     alignSelf: 'center',
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.border,
+    borderRadius: 12,
     overflow: 'hidden',
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.28,
+    shadowRadius: 0,
+    shadowOffset: { width: 4, height: 4 },
+    elevation: 5,
   },
   hint: {
     ...textStyles.caption,

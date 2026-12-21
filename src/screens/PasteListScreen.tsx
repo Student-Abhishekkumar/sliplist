@@ -24,7 +24,7 @@ import { t, tCount } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import { buildPasteDraft, usePasteDraftStore } from '../store/usePasteDraftStore';
 import { useTripStore } from '../store/useTripStore';
-import { colors, radius, spacing, textStyles } from '../theme';
+import { colors, monoFont, notebook, radius, spacing, textStyles } from '../theme';
 import { isValidIsoDate, todayIso } from '../utils/date';
 import { logWarning } from '../utils/errors';
 import { parsePastedList } from '../utils/pasteParser';
@@ -48,6 +48,7 @@ export function PasteListScreen({ navigation, route }: Props) {
   const tripId = route.params?.tripId;
   const initialTitle = route.params?.initialTitle;
   const initialDate = route.params?.initialDate;
+  const initialText = route.params?.initialText;
 
   const activeTrip = useTripStore((state) => state.activeTrip);
   const detailLoading = useTripStore((state) => state.detailLoading);
@@ -58,7 +59,7 @@ export function PasteListScreen({ navigation, route }: Props) {
   const clearError = useTripStore((state) => state.clearError);
   const setDraft = usePasteDraftStore((state) => state.setDraft);
 
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => initialText ?? '');
   const [clipboardNotice, setClipboardNotice] = useState<ClipboardNotice | null>(null);
 
   useFocusEffect(
@@ -291,6 +292,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     paddingTop: spacing.md,
+    fontFamily: monoFont,
   },
   notice: {
     flexDirection: 'row',
@@ -327,6 +329,14 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     ...textStyles.label,
+    color: colors.accent,
+    fontWeight: '700',
+    alignSelf: 'flex-start',
+    backgroundColor: notebook.highlight,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    overflow: 'hidden',
   },
   summaryText: {
     ...textStyles.secondary,

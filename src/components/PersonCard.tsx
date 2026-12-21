@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t, tCount } from '../i18n';
 import type { PersonWithItems } from '../repositories';
-import { colors, radius, spacing, textStyles } from '../theme';
+import { colors, notebook, radius, spacing, textStyles } from '../theme';
 import type { Item } from '../db/models';
 import { formatQtyWithUnit } from '../utils/quantity';
 import { getInitials } from '../utils/text';
@@ -66,36 +66,36 @@ export function PersonCard({
           <Text style={styles.noItems}>{t('personCard.noItems')}</Text>
         ) : (
           person.items.map((item, index) => (
-            <Pressable
+            <View
               key={item.id}
-              onPress={() => onEditItem(item)}
-              accessibilityRole="button"
-              accessibilityLabel={t('personCard.editItem', { name: item.name })}
-              style={({ pressed }) => [
-                styles.itemRow,
-                index > 0 && styles.itemDivider,
-                pressed && styles.itemPressed,
-              ]}
+              style={[styles.itemRow, index > 0 && styles.itemDivider]}
             >
               <View style={styles.bullet} />
-              <View style={styles.itemText}>
-                <Text style={styles.itemName} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                {item.note ? (
-                  <Text style={styles.itemNote} numberOfLines={1}>
-                    {item.note}
+              <Pressable
+                onPress={() => onEditItem(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('personCard.editItem', { name: item.name })}, ${formatQtyWithUnit(item.qtyMilli, item.unit)}`}
+                style={({ pressed }) => [styles.itemMain, pressed && styles.itemPressed]}
+              >
+                <View style={styles.itemText}>
+                  <Text style={styles.itemName} numberOfLines={2}>
+                    {item.name}
                   </Text>
-                ) : null}
-              </View>
-              <Text style={styles.qty}>{formatQtyWithUnit(item.qtyMilli, item.unit)}</Text>
+                  {item.note ? (
+                    <Text style={styles.itemNote} numberOfLines={1}>
+                      {item.note}
+                    </Text>
+                  ) : null}
+                </View>
+                <Text style={styles.qty}>{formatQtyWithUnit(item.qtyMilli, item.unit)}</Text>
+              </Pressable>
               <IconButton
                 icon="trash-outline"
                 onPress={() => onDeleteItem(item)}
                 accessibilityLabel={t('personCard.deleteItem', { name: item.name })}
                 iconSize={18}
               />
-            </Pressable>
+            </View>
           ))
         )}
       </View>
@@ -127,8 +127,8 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radius.pill,
-    backgroundColor: colors.accentMuted,
-    borderWidth: 1,
+    backgroundColor: notebook.highlight,
+    borderWidth: 1.5,
     borderColor: colors.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
@@ -152,9 +152,11 @@ const styles = StyleSheet.create({
   },
   items: {
     backgroundColor: colors.backgroundElevated,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
+    borderLeftWidth: 2,
+    borderLeftColor: notebook.marginRule,
     paddingHorizontal: spacing.sm,
   },
   noItems: {
@@ -171,6 +173,14 @@ const styles = StyleSheet.create({
     paddingLeft: spacing.xs,
     paddingRight: 0,
     paddingVertical: spacing.xs,
+  },
+  itemMain: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minWidth: 0,
   },
   itemDivider: {
     borderTopWidth: 1,
@@ -206,7 +216,7 @@ const styles = StyleSheet.create({
   addButton: {
     minHeight: 48,
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.accentBorder,
     borderStyle: 'dashed',
     backgroundColor: colors.accentMuted,
@@ -216,7 +226,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   addButtonPressed: {
-    opacity: 0.75,
+    opacity: 0.8,
+    transform: [{ scale: 0.99 }],
   },
   addLabel: {
     color: colors.accent,

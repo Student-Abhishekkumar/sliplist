@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
-import { colors, radius, spacing, textStyles } from '../theme';
+import { colors, radius, spacing } from '../theme';
+import { BottomSheetModal } from './BottomSheetModal';
 import { Button } from './Button';
-import { IconButton, type IoniconName } from './IconButton';
+import type { IoniconName } from './IconButton';
 
 interface NumericKeypadModalProps {
   visible: boolean;
@@ -92,7 +92,6 @@ export function NumericKeypadModal({
   onCancel,
   onSubmit,
 }: NumericKeypadModalProps) {
-  const insets = useSafeAreaInsets();
   const isControlled = value !== undefined;
   const [internalValue, setInternalValue] = useState(initialValue);
   const currentValue = isControlled ? value : internalValue;
@@ -144,134 +143,72 @@ export function NumericKeypadModal({
   const canSubmit = baseCanSubmit && canSubmitProp !== false && !loading;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel} statusBarTranslucent>
-      <View style={styles.root}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel={t('common.cancel')} />
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
-          <View style={styles.sheetHandle} />
-          <View style={styles.headerRow}>
-            <View style={styles.headerText}>
-              <Text style={textStyles.heading} numberOfLines={1}>
-                {title}
-              </Text>
-              {hint ? (
-                <Text style={styles.hint} numberOfLines={2}>
-                  {hint}
-                </Text>
-              ) : null}
-            </View>
-            <IconButton
-              icon="close"
-              onPress={onCancel}
-              accessibilityLabel={t('common.close')}
-              variant="surface"
-              iconSize={20}
-            />
-          </View>
+    <BottomSheetModal visible={visible} title={title} subtitle={hint} onClose={onCancel}>
+      {topContent ? <View style={styles.topContent}>{topContent}</View> : null}
 
-          {topContent ? <View style={styles.topContent}>{topContent}</View> : null}
+      <View style={styles.display} accessibilityLiveRegion="polite">
+        {prefix ? <Text style={styles.displayAffix}>{prefix}</Text> : null}
+        <Text
+          style={[styles.displayValue, currentValue === '' && styles.displayPlaceholder]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {displayed}
+        </Text>
+        {suffix ? <Text style={styles.displayAffix}>{suffix}</Text> : null}
+      </View>
 
-          <View style={styles.display} accessibilityLiveRegion="polite">
-            {prefix ? <Text style={styles.displayAffix}>{prefix}</Text> : null}
-            <Text
-              style={[styles.displayValue, currentValue === '' && styles.displayPlaceholder]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {displayed}
-            </Text>
-            {suffix ? <Text style={styles.displayAffix}>{suffix}</Text> : null}
-          </View>
+      {previewText ? (
+        <Text style={styles.preview} numberOfLines={2} accessibilityLiveRegion="polite">
+          {previewText}
+        </Text>
+      ) : null}
 
-          {previewText ? (
-            <Text style={styles.preview} numberOfLines={2} accessibilityLiveRegion="polite">
-              {previewText}
-            </Text>
-          ) : null}
-
-          <View style={styles.keypad}>
-            <View style={styles.keyRow}>
-              <KeyButton label="1" accessibilityLabel="1" onPress={() => appendDigit('1')} />
-              <KeyButton label="2" accessibilityLabel="2" onPress={() => appendDigit('2')} />
-              <KeyButton label="3" accessibilityLabel="3" onPress={() => appendDigit('3')} />
-            </View>
-            <View style={styles.keyRow}>
-              <KeyButton label="4" accessibilityLabel="4" onPress={() => appendDigit('4')} />
-              <KeyButton label="5" accessibilityLabel="5" onPress={() => appendDigit('5')} />
-              <KeyButton label="6" accessibilityLabel="6" onPress={() => appendDigit('6')} />
-            </View>
-            <View style={styles.keyRow}>
-              <KeyButton label="7" accessibilityLabel="7" onPress={() => appendDigit('7')} />
-              <KeyButton label="8" accessibilityLabel="8" onPress={() => appendDigit('8')} />
-              <KeyButton label="9" accessibilityLabel="9" onPress={() => appendDigit('9')} />
-            </View>
-            <View style={styles.keyRow}>
-              <KeyButton
-                label="."
-                accessibilityLabel="Decimal point"
-                onPress={appendDecimal}
-                disabled={!allowDecimal}
-              />
-              <KeyButton label="0" accessibilityLabel="0" onPress={() => appendDigit('0')} />
-              <KeyButton
-                icon="backspace-outline"
-                accessibilityLabel="Backspace"
-                onPress={backspace}
-                onLongPress={clear}
-              />
-            </View>
-          </View>
-
-          <Button
-            label={t('common.done')}
-            onPress={() => onSubmit(currentValue)}
-            disabled={!canSubmit}
-            loading={loading}
-            icon="checkmark"
+      <View style={styles.keypad}>
+        <View style={styles.keyRow}>
+          <KeyButton label="1" accessibilityLabel="1" onPress={() => appendDigit('1')} />
+          <KeyButton label="2" accessibilityLabel="2" onPress={() => appendDigit('2')} />
+          <KeyButton label="3" accessibilityLabel="3" onPress={() => appendDigit('3')} />
+        </View>
+        <View style={styles.keyRow}>
+          <KeyButton label="4" accessibilityLabel="4" onPress={() => appendDigit('4')} />
+          <KeyButton label="5" accessibilityLabel="5" onPress={() => appendDigit('5')} />
+          <KeyButton label="6" accessibilityLabel="6" onPress={() => appendDigit('6')} />
+        </View>
+        <View style={styles.keyRow}>
+          <KeyButton label="7" accessibilityLabel="7" onPress={() => appendDigit('7')} />
+          <KeyButton label="8" accessibilityLabel="8" onPress={() => appendDigit('8')} />
+          <KeyButton label="9" accessibilityLabel="9" onPress={() => appendDigit('9')} />
+        </View>
+        <View style={styles.keyRow}>
+          <KeyButton
+            label="."
+            accessibilityLabel={t('common.decimalPoint')}
+            onPress={appendDecimal}
+            disabled={!allowDecimal}
+          />
+          <KeyButton label="0" accessibilityLabel="0" onPress={() => appendDigit('0')} />
+          <KeyButton
+            icon="backspace-outline"
+            accessibilityLabel={t('common.backspace')}
+            onPress={backspace}
+            onLongPress={clear}
           />
         </View>
       </View>
-    </Modal>
+
+      <Button
+        label={t('common.done')}
+        onPress={() => onSubmit(currentValue)}
+        disabled={!canSubmit}
+        loading={loading}
+        icon="checkmark"
+      />
+    </BottomSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.scrim,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: colors.backgroundElevated,
-    borderTopLeftRadius: radius.xxl,
-    borderTopRightRadius: radius.xxl,
-    borderTopWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.sm,
-  },
-  sheetHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: radius.pill,
-    backgroundColor: colors.border,
-    alignSelf: 'center',
-    marginBottom: spacing.md,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  headerText: {
-    flex: 1,
-    paddingRight: spacing.md,
-  },
-  hint: {
-    ...textStyles.caption,
-    marginTop: 2,
-  },
   topContent: {
     marginBottom: spacing.md,
   },

@@ -287,6 +287,23 @@ describe('computeTripSplit', () => {
     expect(result.grandTotalPaise).toBe(0);
   });
 
+  it('ignores fractional quantities that truncate to zero', () => {
+    const result = computeTripSplit({
+      people,
+      purchases: [
+        {
+          id: 'fraction',
+          name: 'Fraction',
+          pricePaise: 9900,
+          participants: [{ personId: 'rahul', qtyMilli: 0.5 }],
+        },
+      ],
+    });
+
+    expect(result.people.every((person) => person.lines.length === 0)).toBe(true);
+    expect(result.grandTotalPaise).toBe(0);
+  });
+
   it('aggregates duplicate participant entries for the same person', () => {
     const result = computeTripSplit({
       people,

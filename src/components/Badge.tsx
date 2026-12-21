@@ -25,8 +25,8 @@ const toneStyles: Record<Tone, { backgroundColor: string; borderColor: string; c
     color: colors.danger,
   },
   warning: {
-    backgroundColor: 'rgba(251, 191, 36, 0.12)',
-    borderColor: 'rgba(251, 191, 36, 0.35)',
+    backgroundColor: colors.warningMuted,
+    borderColor: colors.warningBorder,
     color: colors.warning,
   },
 };

@@ -14,20 +14,14 @@ import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import { useShoppingStore } from '../store/useShoppingStore';
-import { colors, radius, spacing, textStyles } from '../theme';
+import { colors, notebook, radius, spacing, textStyles } from '../theme';
 import { formatPaise, formatSignedPaise } from '../utils/money';
 import { formatQtyMilli } from '../utils/quantity';
 import { computeTripSplit, type SplitLine } from '../utils/split';
+import { toTripSplitInput } from '../utils/splitInput';
+import { getInitials } from '../utils/text';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'SplitPreview'>;
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  const first = parts[0]?.[0] ?? '';
-  const second = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '';
-  return `${first}${second}`.toUpperCase();
-}
 
 function formatLineQty(line: SplitLine): string {
   const qty = formatQtyMilli(line.qtyMilli);
@@ -56,21 +50,7 @@ export function SplitPreviewScreen({ navigation, route }: Props) {
 
   const split = useMemo(() => {
     if (!shopping) return null;
-    return computeTripSplit({
-      people: shopping.people.map((person) => ({ id: person.id, name: person.name })),
-      purchases: shopping.items.map((item) => ({
-        id: item.id,
-        name: item.name,
-        unit: item.unit,
-        pricePaise: item.pricePaise,
-        participants: item.participants.map((participant) => ({
-          personId: participant.personId,
-          qtyMilli: participant.qtyMilli,
-        })),
-      })),
-      extraChargesPaise: shopping.trip.extraChargesPaise,
-      roundOffMode: shopping.trip.roundOffMode,
-    });
+    return computeTripSplit(toTripSplitInput(shopping));
   }, [shopping]);
 
   if (!shopping || !split) {
@@ -90,6 +70,7 @@ export function SplitPreviewScreen({ navigation, route }: Props) {
                 title={t('shopping.notFoundTitle')}
                 message={t('shopping.notFoundMessage')}
                 actionLabel={t('common.back')}
+                actionIcon="arrow-back-outline"
                 onAction={() => navigation.goBack()}
               />
             </View>
@@ -115,6 +96,7 @@ export function SplitPreviewScreen({ navigation, route }: Props) {
             title={t('split.emptyTitle')}
             message={t('split.emptyMessage')}
             actionLabel={t('split.emptyAction')}
+            actionIcon="arrow-back-outline"
             onAction={() => navigation.goBack()}
           />
         </View>
@@ -187,9 +169,11 @@ export function SplitPreviewScreen({ navigation, route }: Props) {
                     <View style={styles.avatar}>
                       <Text style={styles.avatarText}>{getInitials(person.personName)}</Text>
                     </View>
-                    <Text style={styles.personName} numberOfLines={1}>
-                      {person.personName}
-                    </Text>
+                    <View style={styles.personNameWrap}>
+                      <Text style={styles.personName} numberOfLines={1}>
+                        {person.personName}
+                      </Text>
+                    </View>
                     <Text
                       style={[
                         styles.personTotal,
@@ -375,6 +359,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
+    backgroundColor: notebook.highlight,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: 6,
+    overflow: 'hidden',
+    borderBottomWidth: 2,
+    borderBottomColor: colors.accentBorder,
   },
   amountDiscount: {
     color: colors.success,
@@ -384,6 +375,14 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     ...textStyles.label,
+    color: colors.accent,
+    fontWeight: '700',
+    alignSelf: 'flex-start',
+    backgroundColor: notebook.highlight,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    overflow: 'hidden',
     marginBottom: -spacing.xs,
   },
   peopleList: {
@@ -401,8 +400,8 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.pill,
-    backgroundColor: colors.accentMuted,
-    borderWidth: 1,
+    backgroundColor: notebook.highlight,
+    borderWidth: 1.5,
     borderColor: colors.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
@@ -412,9 +411,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+  personNameWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
   personName: {
     ...textStyles.heading,
-    flex: 1,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    backgroundColor: notebook.highlight,
+    paddingHorizontal: 4,
+    borderRadius: 4,
+    overflow: 'hidden',
   },
   personTotal: {
     color: colors.accent,

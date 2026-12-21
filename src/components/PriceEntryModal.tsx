@@ -79,7 +79,10 @@ export function PriceEntryModal({
         nextMode === 'rate'
           ? totalToRatePaise(current, qtyMilli)
           : rateToTotalPaise(current, qtyMilli);
-      setInput(paiseToInput(converted));
+      // If the converted value cannot be represented in the keypad's input
+      // range, clear it so the user can enter a fresh value instead of being
+      // stuck with an unparseable field.
+      setInput(converted > MAX_PRICE_PAISE ? '' : paiseToInput(converted));
     }
     setMode(nextMode);
   };

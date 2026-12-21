@@ -10,6 +10,7 @@ interface EmptyStateProps {
   message: string;
   actionLabel?: string;
   onAction?: () => void;
+  actionIcon?: IoniconName;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -20,6 +21,7 @@ export function EmptyState({
   message,
   actionLabel,
   onAction,
+  actionIcon = 'add',
   style,
 }: EmptyStateProps) {
   return (
@@ -34,7 +36,7 @@ export function EmptyState({
           label={actionLabel}
           onPress={onAction}
           variant="secondary"
-          icon="add"
+          icon={actionIcon}
           fullWidth={false}
           style={styles.action}
         />
@@ -54,8 +56,9 @@ const styles = StyleSheet.create({
     height: 72,
     borderRadius: radius.pill,
     backgroundColor: colors.accentMuted,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.accentBorder,
+    borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.lg,

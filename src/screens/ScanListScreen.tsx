@@ -24,7 +24,7 @@ import { t, tCount } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import { useScanStore } from '../store/useScanStore';
 import { useTripStore } from '../store/useTripStore';
-import { colors, radius, spacing, textStyles } from '../theme';
+import { colors, notebook, radius, spacing, textStyles } from '../theme';
 import { logWarning } from '../utils/errors';
 import {
   OcrUnavailableError,
@@ -78,6 +78,8 @@ export function ScanListScreen({ navigation, route }: Props) {
 
   const mountedRef = useRef(true);
   const initializedRef = useRef(false);
+  const pickingRef = useRef(false);
+  const sessionIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -96,6 +98,7 @@ export function ScanListScreen({ navigation, route }: Props) {
       initialTitle: initialTitle ?? null,
       initialDate: initialDate ?? null,
     });
+    sessionIdRef.current = id;
     setSessionId(id);
   }, [startSession, tripId, initialTitle, initialDate]);
 
@@ -112,12 +115,18 @@ export function ScanListScreen({ navigation, route }: Props) {
   const atLimit = remainingSlots <= 0;
   const allRead = pages.length > 0 && pages.every((page) => page.status === 'done');
 
+  const canAddToCurrentSession = () =>
+    mountedRef.current &&
+    sessionIdRef.current !== null &&
+    useScanStore.getState().session?.id === sessionIdRef.current;
+
   const handleTakePhoto = useCallback(async () => {
-    if (scanning) return;
+    if (scanning || pickingRef.current) return;
     if (remainingScanPageSlots(useScanStore.getState().session?.pages.length ?? 0) <= 0) {
       setNotice({ tone: 'muted', message: tCount('scan.maxPages', MAX_SCAN_PAGES) });
       return;
     }
+    pickingRef.current = true;
     setNotice(null);
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -135,23 +144,27 @@ export function ScanListScreen({ navigation, route }: Props) {
       if (result.canceled) return;
       const asset = result.assets?.[0];
       if (!asset) return;
+      if (!canAddToCurrentSession()) return;
       addPages([{ uri: asset.uri, source: 'camera' }]);
     } catch (cameraError) {
       logWarning('scan.camera', cameraError);
       if (mountedRef.current) {
         setNotice({ tone: 'error', message: t('scan.cameraError') });
       }
+    } finally {
+      pickingRef.current = false;
     }
   }, [scanning, addPages]);
 
   const handleChooseGallery = useCallback(async () => {
-    if (scanning) return;
+    if (scanning || pickingRef.current) return;
     const currentCount = useScanStore.getState().session?.pages.length ?? 0;
     const slots = remainingScanPageSlots(currentCount);
     if (slots <= 0) {
       setNotice({ tone: 'muted', message: tCount('scan.maxPages', MAX_SCAN_PAGES) });
       return;
     }
+    pickingRef.current = true;
     setNotice(null);
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -170,6 +183,7 @@ export function ScanListScreen({ navigation, route }: Props) {
       if (result.canceled) return;
       const assets = result.assets ?? [];
       if (assets.length === 0) return;
+      if (!canAddToCurrentSession()) return;
       addPages(
         assets.slice(0, slots).map((asset) => ({ uri: asset.uri, source: 'gallery' as const })),
       );
@@ -178,6 +192,8 @@ export function ScanListScreen({ navigation, route }: Props) {
       if (mountedRef.current) {
         setNotice({ tone: 'error', message: t('scan.galleryError') });
       }
+    } finally {
+      pickingRef.current = false;
     }
   }, [scanning, addPages]);
 
@@ -211,17 +227,24 @@ export function ScanListScreen({ navigation, route }: Props) {
     setProgress({ current: 1, total: pagesToRead.length });
     setScanningPageId(pagesToRead[0]?.id ?? null);
 
+    const sessionAlive = () =>
+      mountedRef.current &&
+      sessionIdRef.current === currentSession.id &&
+      useScanStore.getState().session?.id === currentSession.id;
+
     try {
       for (let index = 0; index < pagesToRead.length; index += 1) {
         const page = pagesToRead[index];
         if (!page) continue;
-        if (!mountedRef.current) return;
+        if (!sessionAlive()) return;
         setScanningPageId(page.id);
         setProgress({ current: index + 1, total: pagesToRead.length });
         try {
           const text = await recognizeImageText(page.uri);
+          if (!sessionAlive()) return;
           markPageDone(page.id, text);
         } catch (ocrError) {
+          if (!sessionAlive()) return;
           if (ocrError instanceof OcrUnavailableError) {
             markPageError(page.id, 'unavailable');
             break;
@@ -512,6 +535,14 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     ...textStyles.label,
+    color: colors.accent,
+    fontWeight: '700',
+    alignSelf: 'flex-start',
+    backgroundColor: notebook.highlight,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    overflow: 'hidden',
   },
   summaryText: {
     ...textStyles.secondary,

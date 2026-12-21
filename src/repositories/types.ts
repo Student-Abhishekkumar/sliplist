@@ -155,6 +155,8 @@ export interface TripRepository {
   getTrip(id: string): Promise<Trip | null>;
   getTripDetail(id: string): Promise<TripDetail | null>;
   createTrip(input: CreateTripInput): Promise<Trip>;
+  /** Create a trip and its first person in one transaction. */
+  createTripWithPerson(input: CreateTripInput, person: CreatePersonInput): Promise<Trip>;
   updateTrip(id: string, input: UpdateTripInput): Promise<void>;
   deleteTrip(id: string): Promise<void>;
 
@@ -184,6 +186,8 @@ export interface TripRepository {
   getShoppingData(tripId: string): Promise<ShoppingData | null>;
   updateGroupPrice(groupId: string, pricePaise: number): Promise<void>;
   setGroupBought(groupId: string, bought: boolean): Promise<void>;
+  /** Delete a shopping line and every person's request row inside it. */
+  deleteGroup(groupId: string): Promise<void>;
   /**
    * Set exactly who shares a purchase group. Selected people's items for the
    * same name+unit move into this group; unselected people currently in the

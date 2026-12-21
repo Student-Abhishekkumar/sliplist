@@ -229,11 +229,10 @@ export function computeTripSplit({
     // Aggregate duplicate participant entries for the same person.
     const qtyByPerson = new Map<string, number>();
     for (const participant of purchase.participants) {
-      if (!Number.isFinite(participant.qtyMilli) || participant.qtyMilli <= 0) continue;
-      qtyByPerson.set(
-        participant.personId,
-        (qtyByPerson.get(participant.personId) ?? 0) + Math.trunc(participant.qtyMilli),
-      );
+      if (!Number.isFinite(participant.qtyMilli)) continue;
+      const qtyMilli = Math.trunc(participant.qtyMilli);
+      if (qtyMilli <= 0) continue;
+      qtyByPerson.set(participant.personId, (qtyByPerson.get(participant.personId) ?? 0) + qtyMilli);
     }
     if (qtyByPerson.size === 0) continue;
 

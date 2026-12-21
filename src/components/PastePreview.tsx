@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { t, tCount, type TranslationKey } from '../i18n';
-import { colors, radius, spacing, textStyles } from '../theme';
+import { colors, notebook, radius, spacing, textStyles } from '../theme';
 import type {
   ParsedPasteList,
   UnassignedEntry,
@@ -140,8 +140,8 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.pill,
-    backgroundColor: colors.accentMuted,
-    borderWidth: 1,
+    backgroundColor: notebook.highlight,
+    borderWidth: 1.5,
     borderColor: colors.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
@@ -161,9 +161,11 @@ const styles = StyleSheet.create({
   },
   items: {
     backgroundColor: colors.backgroundElevated,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
+    borderLeftWidth: 2,
+    borderLeftColor: notebook.marginRule,
     paddingHorizontal: spacing.sm,
   },
   itemRow: {
@@ -204,9 +206,17 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   qty: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
+    color: colors.textPrimary,
+    backgroundColor: notebook.highlight,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
     marginLeft: spacing.xs,
   },
@@ -225,9 +235,11 @@ const styles = StyleSheet.create({
   },
   unassignedList: {
     backgroundColor: colors.backgroundElevated,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
+    borderLeftWidth: 2,
+    borderLeftColor: colors.warning,
     paddingHorizontal: spacing.md,
   },
   unassignedRow: {

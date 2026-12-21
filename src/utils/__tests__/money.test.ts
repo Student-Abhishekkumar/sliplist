@@ -66,6 +66,16 @@ describe('parseRupeesToPaise', () => {
     expect(parseRupeesToPaise('1e3')).toBeNull();
     expect(parseRupeesToPaise('1000000')).toBeNull();
     expect(parseRupeesToPaise('9999999')).toBeNull();
+    expect(parseRupeesToPaise(',5')).toBeNull();
+    expect(parseRupeesToPaise('1,2')).toBeNull();
+    expect(parseRupeesToPaise('1,,2')).toBeNull();
+    expect(parseRupeesToPaise('12,34')).toBeNull();
+  });
+
+  it('accepts valid Indian and western digit grouping', () => {
+    expect(parseRupeesToPaise('1,23,456')).toBe(12345600);
+    expect(parseRupeesToPaise('1,23,456.78')).toBe(12345678);
+    expect(parseRupeesToPaise('123,456')).toBe(12345600);
   });
 });
 

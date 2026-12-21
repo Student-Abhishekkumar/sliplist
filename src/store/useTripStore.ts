@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Trip, TripStatus } from '../db/models';
+import { t } from '../i18n';
 import {
   tripRepository,
   type CreateItemInput,
@@ -35,6 +36,8 @@ export interface TripStoreState {
   loadCatalogNames: () => Promise<void>;
 
   createTrip: (input: CreateTripInput) => Promise<Trip | null>;
+  /** Create a trip with its default person atomically (market slip flow). */
+  createMarketSlip: (input: CreateTripInput, personName: string) => Promise<Trip | null>;
   /** Save a brand-new Paste-to-List draft (trip + people + items) atomically. */
   saveNewDraft: (input: CreateTripWithPeopleInput) => Promise<Trip | null>;
   /** Append a Paste-to-List draft's people/items to an existing trip atomically. */
@@ -59,6 +62,8 @@ export interface TripStoreState {
 async function fetchDetail(tripId: string): Promise<TripDetail | null> {
   return tripRepository.getTripDetail(tripId);
 }
+
+let historyRequestId = 0;
 
 export const useTripStore = create<TripStoreState>()((set) => ({
   trips: [],
@@ -85,11 +90,14 @@ export const useTripStore = create<TripStoreState>()((set) => ({
   },
 
   loadHistory: async (search) => {
+    const requestId = ++historyRequestId;
     set({ historyLoading: true, error: null });
     try {
       const history = await tripRepository.listHistory(search);
+      if (requestId !== historyRequestId) return;
       set({ history, historyLoading: false });
     } catch (error) {
+      if (requestId !== historyRequestId) return;
       set({ historyLoading: false, error: getErrorMessage(error, 'Could not load your history.') });
     }
   },
@@ -103,7 +111,11 @@ export const useTripStore = create<TripStoreState>()((set) => ({
     }));
     try {
       const activeTrip = await fetchDetail(tripId);
-      set({ activeTrip, detailLoading: false });
+      set({
+        activeTrip,
+        detailLoading: false,
+        ...(activeTrip === null ? { error: t('tripDetail.notFoundMessage') } : {}),
+      });
     } catch (error) {
       set({ detailLoading: false, error: getErrorMessage(error, 'Could not load this trip.') });
     }
@@ -125,6 +137,21 @@ export const useTripStore = create<TripStoreState>()((set) => ({
     set({ saving: true, error: null });
     try {
       const trip = await tripRepository.createTrip(input);
+      set({ saving: false });
+      return trip;
+    } catch (error) {
+      set({ saving: false, error: getErrorMessage(error, 'Could not create the trip.') });
+      return null;
+    }
+  },
+
+  createMarketSlip: async (input, personName) => {
+    set({ saving: true, error: null });
+    try {
+      const trip = await tripRepository.createTripWithPerson(input, {
+        name: personName,
+        phone: null,
+      });
       set({ saving: false });
       return trip;
     } catch (error) {

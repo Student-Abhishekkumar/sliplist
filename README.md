@@ -17,12 +17,13 @@
 </p>
 
 <p align="center">
-  <img alt="186 Jest tests passing" src="https://img.shields.io/badge/jest-186_passing-2EA043?style=flat-square" />
+  <img alt="207 Jest tests passing" src="https://img.shields.io/badge/jest-207_passing-2EA043?style=flat-square" />
   <img alt="TypeScript strict mode" src="https://img.shields.io/badge/typescript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/expo-SDK_58-000020?style=flat-square&logo=expo&logoColor=white" />
-  <img alt="On-device OCR" src="https://img.shields.io/badge/OCR-on--device-2DD4BF?style=flat-square" />
+  <img alt="Anime-pop UI" src="https://img.shields.io/badge/UI-anime_pop-FF3D7F?style=flat-square" />
+  <img alt="On-device OCR" src="https://img.shields.io/badge/OCR-on--device-1F5FA9?style=flat-square" />
   <img alt="Local SQLite storage" src="https://img.shields.io/badge/storage-local_SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" />
-  <img alt="Status: v2 complete" src="https://img.shields.io/badge/status-v2_complete-2EA043?style=flat-square" />
+  <img alt="Status: v3 UI remodel" src="https://img.shields.io/badge/status-v3_UI_remodel-2EA043?style=flat-square" />
   <img alt="License not specified" src="https://img.shields.io/badge/license-not_specified-lightgrey?style=flat-square" />
 </p>
 
@@ -38,10 +39,10 @@ settings are stored locally in a small SQLite key-value table.
 
 | 🧾 Collect | 🧮 Split | 📤 Share |
 |:---|:---|:---|
-| Type items, paste a WhatsApp/Hinglish list, or scan up to 10 pages with on-device OCR. | Integer paise, integer `qty_milli`, and largest-remainder rounding keep every total exact. | Dark monospace receipt, editable header, UPI QR, and PDF / PNG / WhatsApp export. |
+| Type items, paste or speak a WhatsApp/Hinglish list, or scan up to 10 pages with on-device OCR. | Integer paise, integer `qty_milli`, and largest-remainder rounding keep every total exact. | Anime-pop receipt, editable header, UPI QR, and PDF / PNG / WhatsApp export. |
 
 <p align="center">
-  <i>Nothing is written to SQLite until you confirm the draft.</i>
+  <i>Paste and scan drafts open for review when anything is unclear; clean clipboard pastes and previewed voice lists add straight to the open slip.</i>
 </p>
 
 ## 🛠️ How it works
@@ -50,9 +51,12 @@ settings are stored locally in a small SQLite key-value table.
   <img src="docs/workflow.png" alt="SlipList workflow: Collect, Review, Buy, Split, Share" width="100%" />
 </p>
 
-- **Review before write** — paste and scan both build an editable in-memory draft first.
+- **Review before write** — paste and scan build an editable in-memory draft first; on an open slip, a clean clipboard paste adds straight away and anything ambiguous opens the Paste screen prefilled for review.
+- **Voice list with preview** — speak items in the open slip (native recognizer in a development build, or the phone’s own speech input dialog on Android Expo Go), edit the transcript, check the parsed preview, then add them in one tap.
+- **Live inline prices** — typing a price beside an item shows it immediately, saves after a short pause (and on blur), and updates the running total without needing Done.
 - **One split result** — the split screen, receipt preview, and exports read the same calculation.
 - **Scan pages stay private** — OCR runs on-device; original page images are kept only in memory.
+- **Atomic market slips** — creating a market slip and its default “Me” person happens in one SQLite transaction, so a failure never leaves an empty slip behind.
 
 <details>
 <summary><b>Data flow diagram</b></summary>
@@ -71,16 +75,33 @@ flowchart LR
 
 ## 🎯 Features
 
-- **Three ways to collect** — type, paste a WhatsApp/Hinglish list, or scan up to 10 pages with
-  on-device OCR, all landing in the same editable draft.
+- **One-screen market slip** — tap **New slip** to open today’s slip, type items straight into the
+  list, tick each one as you shop, and type the price right beside it. Typed prices stay visible,
+  save live after a short pause (or on blur), and update the total as you go.
+- **Paste anywhere on the slip** — item lines like `Rice - 2 kg`, `Rice-2kg`, and longer bare
+  product names stay items instead of becoming person/category headers, and every recognized item
+  is kept in the preview before saving.
+- **Paste / Scan / Voice on the workspace** — labelled buttons sit right above the item list. Paste
+  reads the clipboard and adds a clean list directly (unclear lines open Paste for review); Scan
+  opens multi-page OCR capture; Voice opens speech-to-list with an editable transcript and parsed
+  preview. On Android Expo Go, Voice opens the phone’s own speech input dialog; where in-app speech
+  is unavailable (e.g. iOS Expo Go), it offers a **Use keyboard microphone** shortcut to the item box.
 - **Nothing silently dropped** — unclear lines stay in **Needs review**; catalog hints suggest,
   never rename.
-- **Merged shopping list** — same name + unit combines into one line with tick-offs and
-  total-or-per-unit pricing.
+- **Merged shopping list** — same name + unit combines into one line, with tick-offs, inline
+  prices, per-unit pricing via the keypad button, and a **Delete** button on every line (with
+  confirmation) so ingredients can be removed straight from the workspace.
 - **Exact split** — choose who shares each line; extras split by subtotal with `none` / `₹1` /
   `₹5` round-off.
 - **Receipt studio** — auto-numbered slip header, shop/buyer details, GSTIN, payment mode, note,
   logo, UPI “Scan to pay” QR, and visibility toggles.
+- **Anime-pop interface** — sakura cream backdrop with sky/blush glows and sparkles, violet ruled
+  lines, hot-pink margin rules, deep indigo cel outlines, hard offset panel shadows, lemon
+  highlighter headings, bold italic display titles, and a matching anime-pop receipt palette for
+  preview, PDF, and PNG.
+- **Polished shared primitives** — reusable bottom sheet (`BottomSheetModal`), 48dp touch targets,
+  pressed-scale feedback, accessible labels/roles, shared split-input builder, and consistent
+  section tabs/highlighter labels across screens.
 - **One document model** — preview, PDF, and PNG all come from the same `SlipDocument`, ready for
   the share sheet.
 - **Reusable profile** — slip defaults, editable prefix, safe counter reset, English + Hindi UI.
@@ -92,6 +113,7 @@ flowchart LR
 | **Person headers** | `Rahul:`, `Priya -`, `Rahul ke liye`, across lines or inline |
 | **Items & quantities** | Comma/newline/dash lists, decimals, English + Hinglish units, Devanagari numerals |
 | **Messages** | WhatsApp-style pasted messages with timestamps and list formatting |
+| **Spoken lists** | Speech recognition in a development build (`expo-speech-recognition`) or the Android system speech dialog in Expo Go (`expo-intent-launcher`), editable transcript, and spoken separators such as “comma”, “full stop”, “next item”, and “new line” |
 | **Scanned pages** | Camera or gallery images, up to 10 pages per scan (Latin-script OCR on Android) |
 | **Suggestions** | Catalog-based fuzzy hints, shown only as suggestions |
 
@@ -100,8 +122,9 @@ Unrecognised lines, headers with no items, and items without quantities are kept
 
 ## 🚀 Quick start
 
-**Requirements:** Node.js LTS + npm. Everything works in Expo Go; Scan-to-List OCR needs a
-development build.
+**Requirements:** Node.js LTS + npm. Typing, pasting, live prices, split, and printing work in
+Expo Go; on Android Expo Go, Voice uses the phone’s speech input dialog. Scan OCR and in-app
+native voice recognition need a development build.
 
 ```bash
 git clone https://github.com/Student-Abhishekkumar/sliplist.git
@@ -110,7 +133,7 @@ npm install
 npx expo start
 ```
 
-For Scan-to-List OCR, run a development build:
+For Scan-to-List OCR and voice recognition, run a development build:
 
 ```bash
 npx expo run:android
@@ -118,8 +141,23 @@ npx expo run:android
 npx expo run:ios
 ```
 
-> **Expo Go note:** settings and slips both persist in Expo Go. Only scanning shows an “OCR
-> unavailable in this build” notice instead of reading pages.
+> **Expo Go note:** settings and slips both persist in Expo Go, and **Paste** works there. **Scan**
+> shows an “OCR unavailable in this build” notice. On **Android**, **Voice** opens the phone’s own
+> speech input dialog through `expo-intent-launcher` (bundled in Expo Go) and puts the returned
+> text into the editable transcript; if the phone has no speech input service, a notice explains
+> and the keyboard microphone still works. On **iOS Expo Go**, **Voice** offers **Use keyboard
+> microphone** (the system keyboard’s mic key) to dictate into the Add item box instead.
+>
+> If you built a development client before adding `expo-speech-recognition`, rebuild it
+> (`npx expo run:android` / `npx expo run:ios`). Until then the voice sheet uses the Android system
+> dialog or the keyboard microphone instead of crashing.
+>
+> After updating the app code, fully close and reopen Expo Go. If an old bundle error persists,
+> restart Metro with `npx expo start -c`.
+>
+> **Expo Go won’t open the project?** Make sure Expo Go is updated for SDK 58, keep phone and computer
+> on the same Wi-Fi, and scan the QR from inside Expo Go. If your network blocks LAN connections, run
+> `npx expo start --tunnel`.
 
 | Command | Purpose |
 |:---|:---|
@@ -133,18 +171,45 @@ npx expo run:ios
 
 | Check | Result |
 |:---|:---|
-| Jest suite | **14 suites, 186 tests passed** |
+| Jest suite | **16 suites, 207 tests passed** |
 | TypeScript strict typecheck | **Passed** |
 | Expo Doctor | **20/20 checks passed** |
 | Android production bundle export | **Passed** |
 
 <details>
+<summary><b>UI remodel highlights</b></summary>
+
+- **Theme tokens:** sakura cream background, white cel-outlined cards, hot-pink accent, deep indigo
+  ink/outlines, violet ruled lines, pink margin rule, lemon highlighter (`#FFE45E`), sky/blush glow
+  accents, hard offset shadows, and a shared bold italic display sans.
+- **Shared components:** ruled-paper `Screen`, highlighter `ScreenHeader`, paper `Card`, pressed-scale
+  `Button`/`Chip`, light `BottomSheetModal`, restyled `TripCard`/`PersonCard`/`PastePreview`, and
+  highlighted totals, price fields, slip number, and receipt frame.
+- **Screens restyled in place:** home, shopping workspace, trip detail, history search, paste/scan
+  review, split preview, extras, slip preview, settings, forms, and tab bar — existing sections and
+  workflows kept in their original positions.
+- **Design reference:** mobile design philosophy prompt from
+  [`mustafakendiguzel/claude-code-ui-agents`](https://github.com/mustafakendiguzel/claude-code-ui-agents)
+  (48dp touch targets, 8px spacing rhythm, hierarchy, feedback, accessibility).
+
+</details>
+
+<details>
 <summary><b>What still needs a device playtest</b></summary>
 
-Headless checks can't verify native rendering, permissions, OCR accuracy, or OS integrations:
+Headless checks can't verify native rendering, permissions, OCR accuracy, voice recognition, or OS integrations:
 
 - Camera/gallery permission prompts, multi-page capture, and page previews
 - On-device OCR quality on handwriting, print, lighting, and page angles
+- Microphone + speech permission prompts, device speech service/network/language-pack
+  availability, recognition accuracy, and the voice sheet on a real development build
+- Android Expo Go system speech dialog round-trip (`ACTION_RECOGNIZE_SPEECH` result extras,
+  cancellation, and no-recognizer devices) — `expo-intent-launcher` result plumbing is covered
+  by unit tests but not on-device
+- Deleting an item from the Shop & price workspace (confirmation dialog, total refresh, and
+  removal of all merged request rows for that line)
+- Clipboard reads on each platform and the Paste-for-review fallback on ambiguous text
+- Typed price visibility, debounced saving, and keyboard behavior on small screens
 - Scan review layout on phones, tablets, and wide screens
 - Logo picking/copying and PDF/PNG fidelity (₹ glyph, QR, embedded logo, long slips)
 - Share sheet handoff, date/time picker behavior, and UPI QR scannability
@@ -162,9 +227,16 @@ Expo + React Native + TypeScript, with local SQLite and no backend.
   `useShoppingStore`, `useSlipStore`, `useSettingsStore`.
 - **`src/repositories/` + `src/db/`** — typed `TripRepository`, `SqliteTripRepository`, append-only
   migrations, row models.
-- **`src/utils/`** — pure helpers (parser, scan, money, quantity, split, slips, QR) plus the lazy
-  `expo-mlkit-ocr` wrapper.
-- **`src/i18n/` + `src/theme/`** — typed English/Hindi copy (`t()` / `tCount()`) and the dark theme.
+- **`src/utils/`** — pure helpers (parser, spoken-list normalizer, scan, money, quantity, split,
+  split-input builder, slips, QR) plus the lazy `expo-mlkit-ocr`, `expo-speech-recognition`, and
+  `expo-intent-launcher` wrappers so Expo Go boots cleanly and can fall back to the Android system
+  speech dialog without the native speech module.
+- **`src/components/`** — shared anime-pop UI: `Screen` sky/blush backdrop and ruled paper,
+  `ScreenHeader` highlighter title, `Card`, `Button`, `BottomSheetModal`, `PersonCard`, `TripCard`,
+  receipt renderer, QR/logo pickers, paste preview, and voice sheet.
+- **`src/i18n/` + `src/theme/`** — typed English/Hindi copy (`t()` / `tCount()`) and the
+  anime-pop theme (`colors`, `anime` backdrop accents, `notebook` rules/highlighter, spacing,
+  radius, typography, navigation theme, and matching receipt palette).
 
 ```text
 Screen → Zustand action → TripRepository → SqliteTripRepository → expo-sqlite
@@ -176,11 +248,11 @@ Screen → Zustand action → TripRepository → SqliteTripRepository → expo-s
 ```text
 .
 ├── App.tsx                     # Bootstrap + navigation
-├── app.json                    # Expo config, permissions, OCR plugin
+├── app.json                    # Expo config, permissions, OCR + speech plugins
 ├── assets/                     # Icons and splash assets
 ├── docs/                       # README banner + workflow art
 └── src/
-    ├── components/             # Shared UI, receipt, QR/logo pickers, paste preview
+    ├── components/             # Shared UI, receipt, QR/logo pickers, paste preview, voice sheet
     ├── db/                     # SQLite bootstrap, migrations, models
     ├── hooks/                  # useBootstrap, useLanguage, useDebouncedValue
     ├── i18n/                   # en.ts, hi.ts, t()/tCount()
@@ -189,7 +261,7 @@ Screen → Zustand action → TripRepository → SqliteTripRepository → expo-s
     ├── screens/                # Screen components
     ├── store/                  # Zustand stores + tests
     ├── theme/                  # Colors, spacing, typography, receipt palette
-    └── utils/                  # Pure helpers, OCR wrapper + tests
+    └── utils/                  # Pure helpers, OCR + speech wrappers, voice parser + tests
 ```
 
 </details>
@@ -225,7 +297,11 @@ Screen → Zustand action → TripRepository → SqliteTripRepository → expo-s
 - **Scan-to-List needs a development build** — OCR uses `expo-mlkit-ocr` (Google ML Kit on Android,
   Apple Vision on iOS). Android OCR is configured for Latin script; Devanagari is not recognised
   there.
-- **Dark theme only** until the v3 notebook theme lands.
+- **Voice** — a development build uses `expo-speech-recognition` for live in-app transcripts.
+  Expo Go on Android uses the phone’s own speech input dialog via `expo-intent-launcher` (no
+  development build needed), so availability and accuracy depend on the device’s speech service,
+  downloaded language pack, and network. iOS Expo Go has no system speech intent and points to the
+  keyboard microphone instead.
 - **WhatsApp uses the system share sheet** — direct WhatsApp targeting needs platform APIs.
 - **Slips are local and single-user** — no backup/restore, khata/payments UI, reminders, or app lock
   yet.
@@ -237,23 +313,36 @@ Screen → Zustand action → TripRepository → SqliteTripRepository → expo-s
 - [x] Paste parser + Paste-to-List live preview and draft review
 - [x] Slip Header, slip profile settings, UPI QR, PDF/PNG/WhatsApp exports
 - [x] Scan-to-List: multi-page capture, on-device OCR, mandatory image-beside-list review
+- [x] Voice-to-list with editable transcript and parsed preview (native build + Android Expo Go fallback)
 
-### v3 — next
+### v3 — anime-pop UI remodel (done)
 
-- [ ] Dark notebook theme: paper/ink tokens, spiral binding, sticky notes, doodles, motion, haptics
-- [ ] Matching receipt styles: “Dark notebook” and “Print-friendly”
+- [x] Anime-pop theme: sakura cream/indigo ink tokens, sky/blush glows, sparkles, rules, margin
+  rule, hard offset shadows, matching receipt palette
+- [x] Whole-app UI remodel: highlighter headers/sections, cream paper cards, 48dp controls,
+  pressed-scale micro-interactions, light date/time pickers, active tab pill
+- [x] Shared `BottomSheetModal`, `splitInput` builder, and consistent screen typography/spacing
+- [x] Reliability fixes: missing-trip states, stale form reloads, save-before-leave slip editing,
+  history search races/loading, duplicate-submit guards, scan/voice session guards, strict money
+  input parsing, zero-quantity split filtering, NFC names, and voice punctuation splitting
+- [ ] Optional spiral binding, sticky-note decorations, doodles, motion presets, haptics
 
 ### Later
 
 - [ ] Khata/payments ledger · reminders · reports · backup/restore · app lock
-- [ ] Voice input · templates · full Hindi UI
+- [ ] Richer voice commands · templates · full Hindi UI
 - [ ] Thermal printer support · optional cloud sync
 
 ## 🤝 Contributing
 
 Run `npm install && npm test` first, then keep these rules green:
 
-- **Dark-only** until v3 — all colors flow through `src/theme`.
+- **Anime-pop theme** — all colors flow through `src/theme`; keep the hot-pink accent, deep indigo
+  cel outlines, lemon highlighter, and sky/blush glow accents consistent.
+- **Mobile design baseline** — follow the mobile design philosophy prompt from
+  [`mustafakendiguzel/claude-code-ui-agents`](https://github.com/mustafakendiguzel/claude-code-ui-agents):
+  48dp touch targets, 8px spacing rhythm, clear hierarchy, immediate pressed feedback, and
+  accessible labels for every control.
 - **No floats for stored values** — integer paise and `qty_milli` only.
 - **No direct SQLite/key-value access in screens** — go through stores and repositories.
 - **All UI copy through `t()` / `tCount()`** — add keys to `src/i18n/en.ts`.

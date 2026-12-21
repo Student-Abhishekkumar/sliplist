@@ -9,7 +9,7 @@ interface ToggleRowProps {
   disabled?: boolean;
 }
 
-/** Accessible full-width switch row (48dp+) with a custom dark track. */
+/** Accessible full-width switch row (48dp+) with a custom themed track. */
 export function ToggleRow({
   label,
   value,

@@ -26,7 +26,7 @@ import type { TripsStackParamList } from '../navigation/types';
 import { buildPasteDraft, usePasteDraftStore } from '../store/usePasteDraftStore';
 import { useScanStore } from '../store/useScanStore';
 import { useTripStore } from '../store/useTripStore';
-import { colors, radius, spacing, textStyles } from '../theme';
+import { colors, notebook, radius, spacing, textStyles } from '../theme';
 import { isValidIsoDate, todayIso } from '../utils/date';
 import { parseScannedPages } from '../utils/scan';
 import { cleanName } from '../utils/text';
@@ -115,6 +115,7 @@ export function ScanReviewScreen({ navigation, route }: Props) {
           title={t('scan.sessionNotFoundTitle')}
           message={t('scan.sessionNotFoundMessage')}
           actionLabel={t('common.back')}
+          actionIcon="arrow-back-outline"
           onAction={() => navigation.goBack()}
           style={styles.centered}
         />
@@ -380,6 +381,14 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     ...textStyles.label,
+    color: colors.accent,
+    fontWeight: '700',
+    alignSelf: 'flex-start',
+    backgroundColor: notebook.highlight,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    overflow: 'hidden',
   },
   summaryText: {
     ...textStyles.secondary,

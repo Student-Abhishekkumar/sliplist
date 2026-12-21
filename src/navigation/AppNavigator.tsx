@@ -70,10 +70,10 @@ export function AppNavigator() {
   const bottomInset = Math.max(insets.bottom, spacing.sm);
   const tabBarStyle = {
     backgroundColor: colors.backgroundElevated,
-    borderTopColor: colors.borderSubtle,
-    borderTopWidth: 1,
-    height: 58 + bottomInset,
-    paddingTop: 6,
+    borderTopColor: colors.divider,
+    borderTopWidth: 2,
+    height: 64 + bottomInset,
+    paddingTop: 4,
     paddingBottom: bottomInset,
   };
 
@@ -85,7 +85,9 @@ export function AppNavigator() {
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarStyle,
-          tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+          tabBarItemStyle: { borderRadius: 14, marginVertical: 4, marginHorizontal: 6 },
+          tabBarActiveBackgroundColor: colors.accentMuted,
+          tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
           tabBarHideOnKeyboard: true,
           animation: 'fade',
           tabBarIcon: ({ focused, color, size }) => {
