@@ -80,18 +80,6 @@ export function formatDisplayDate(value: string): string {
   return `${parts.day} ${month} ${parts.year}`;
 }
 
-/**
- * Older auto-created slips stored the date as part of the default title
- * ("Market slip · 21 Dec 2026") while the date is also shown on its own.
- * Strip that suffix when it matches the slip's date so the date appears once.
- */
-export function stripDuplicateDateFromTitle(title: string, isoDate: string): string {
-  const suffix = ` · ${formatDisplayDate(isoDate)}`;
-  if (!title.endsWith(suffix)) return title;
-  const base = title.slice(0, -suffix.length).trim();
-  return base.length > 0 ? base : title;
-}
-
 /** Short date for dense cards: "18 Dec". */
 export function formatShortDate(value: string): string {
   const parts = parseIsoDate(value);

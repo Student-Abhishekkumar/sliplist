@@ -15,11 +15,7 @@ import {
   type TripExtra,
   type TripStatus,
 } from '../db/models';
-import {
-  formatDisplayDate,
-  isValidIsoDate,
-  stripDuplicateDateFromTitle,
-} from '../utils/date';
+import { formatDisplayDate, isValidIsoDate } from '../utils/date';
 import { createId } from '../utils/id';
 import { MAX_PRICE_PAISE } from '../utils/money';
 import { normalizePhone, isValidPhone } from '../utils/phone';
@@ -165,7 +161,7 @@ function toUnit(value: string): Unit {
 function mapTrip(row: TripRow): Trip {
   return {
     id: row.id,
-    title: stripDuplicateDateFromTitle(row.title, row.date),
+    title: row.title,
     date: row.date,
     extraChargesPaise: row.extra_charges_paise,
     roundOffMode: toRoundOffMode(row.round_off_mode),
