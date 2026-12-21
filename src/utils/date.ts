@@ -80,6 +80,14 @@ export function formatDisplayDate(value: string): string {
   return `${parts.day} ${month} ${parts.year}`;
 }
 
+/**
+ * Whether a slip title already contains its formatted date (auto-created slips
+ * are titled "Market slip · 21 Dec 2026"), so the date isn't shown twice.
+ */
+export function titleIncludesDate(title: string, isoDate: string): boolean {
+  return title.includes(formatDisplayDate(isoDate));
+}
+
 /** Short date for dense cards: "18 Dec". */
 export function formatShortDate(value: string): string {
   const parts = parseIsoDate(value);

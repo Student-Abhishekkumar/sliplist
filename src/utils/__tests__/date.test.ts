@@ -4,6 +4,7 @@ import {
   formatShortDate,
   isValidIsoDate,
   parseIsoDate,
+  titleIncludesDate,
   toIsoDate,
   todayIso,
 } from '../date';
@@ -42,6 +43,14 @@ describe('date formatting', () => {
     const date = new Date(2026, 11, 18, 23, 30, 0);
     expect(toIsoDate(date)).toBe('2026-12-18');
     expect(todayIso()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('titleIncludesDate', () => {
+  it('detects a slip title that already carries its display date', () => {
+    expect(titleIncludesDate('Market slip · 21 Dec 2026', '2026-12-21')).toBe(true);
+    expect(titleIncludesDate('Market slip', '2026-12-21')).toBe(false);
+    expect(titleIncludesDate('Market slip · 20 Dec 2026', '2026-12-21')).toBe(false);
   });
 });
 

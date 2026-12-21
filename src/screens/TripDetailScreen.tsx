@@ -23,7 +23,7 @@ import type { PersonWithItems } from '../repositories';
 import { usePasteDraftStore, type DraftPerson } from '../store/usePasteDraftStore';
 import { selectIsBusy, useTripStore } from '../store/useTripStore';
 import { colors, notebook, spacing, textStyles } from '../theme';
-import { formatDisplayDate } from '../utils/date';
+import { formatDisplayDate, titleIncludesDate } from '../utils/date';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'TripDetail'>;
 
@@ -226,7 +226,11 @@ export function TripDetailScreen({ navigation, route }: Props) {
         <CollapsibleHeader
           control={header}
           title={draft.title}
-          subtitle={formatDisplayDate(draft.date)}
+          subtitle={
+            titleIncludesDate(draft.title, draft.date)
+              ? undefined
+              : formatDisplayDate(draft.date)
+          }
           onBack={() => navigation.goBack()}
           right={
             draft.targetTripId ? undefined : (
@@ -491,7 +495,11 @@ export function TripDetailScreen({ navigation, route }: Props) {
       <CollapsibleHeader
         control={header}
         title={trip.trip.title}
-        subtitle={formatDisplayDate(trip.trip.date)}
+        subtitle={
+          titleIncludesDate(trip.trip.title, trip.trip.date)
+            ? undefined
+            : formatDisplayDate(trip.trip.date)
+        }
         onBack={() => navigation.goBack()}
         right={
           <IconButton

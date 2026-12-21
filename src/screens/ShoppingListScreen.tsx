@@ -34,7 +34,7 @@ import type { DraftPersonInput, ShoppingItem } from '../repositories';
 import { useShoppingStore } from '../store/useShoppingStore';
 import { useTripStore } from '../store/useTripStore';
 import { colors, notebook, radius, spacing, states, textStyles } from '../theme';
-import { formatDisplayDate } from '../utils/date';
+import { formatDisplayDate, titleIncludesDate } from '../utils/date';
 import { logWarning } from '../utils/errors';
 import { formatPaise, paiseToInput, parseRupeesToPaise } from '../utils/money';
 import { parsePastedList, type ParsedPasteList } from '../utils/pasteParser';
@@ -789,7 +789,11 @@ export function ShoppingListScreen({ navigation, route }: Props) {
       <CollapsibleHeader
         control={header}
         title={shopping.trip.title}
-        subtitle={formatDisplayDate(shopping.trip.date)}
+        subtitle={
+          titleIncludesDate(shopping.trip.title, shopping.trip.date)
+            ? undefined
+            : formatDisplayDate(shopping.trip.date)
+        }
         onBack={() => navigation.goBack()}
         right={
           <>

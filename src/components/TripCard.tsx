@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t, tCount } from '../i18n';
 import type { TripSummary } from '../repositories';
 import { colors, notebook, radius, spacing, states, textStyles } from '../theme';
-import { formatDisplayDate } from '../utils/date';
+import { formatDisplayDate, titleIncludesDate } from '../utils/date';
 import { Badge } from './Badge';
 
 interface TripCardProps {
@@ -16,12 +16,16 @@ interface TripCardProps {
 export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
   const isOpen = trip.status === 'open';
   const peoplePreview = trip.peopleNames.join(' · ');
+  const dateLabel = formatDisplayDate(trip.date);
+  const showDateMeta = !titleIncludesDate(trip.title, trip.date);
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${trip.title}, ${formatDisplayDate(trip.date)}`}
+      accessibilityLabel={
+        showDateMeta ? `${trip.title}, ${dateLabel}` : trip.title
+      }
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.body}>
@@ -42,12 +46,14 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
         </View>
 
         <View style={styles.metaRow}>
-          <View style={styles.metaItem}>
-            <Ionicons name="calendar-outline" size={14} color={colors.structure} />
-            <Text style={styles.metaText} numberOfLines={1}>
-              {formatDisplayDate(trip.date)}
-            </Text>
-          </View>
+          {showDateMeta ? (
+            <View style={styles.metaItem}>
+              <Ionicons name="calendar-outline" size={14} color={colors.structure} />
+              <Text style={styles.metaText} numberOfLines={1}>
+                {dateLabel}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.metaItem}>
             <Ionicons name="people-outline" size={14} color={colors.structure} />
             <Text style={styles.metaText} numberOfLines={1}>
