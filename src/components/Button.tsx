@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, states } from '../theme';
 import type { IoniconName } from './IconButton';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -29,6 +30,7 @@ export function Button({
   style,
   testID,
 }: ButtonProps) {
+  const [focused, setFocused] = useState(false);
   const isDisabled = disabled || loading;
   const contentColor =
     variant === 'primary'
@@ -42,6 +44,8 @@ export function Button({
   return (
     <Pressable
       onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       disabled={isDisabled}
       testID={testID}
       accessibilityRole="button"
@@ -55,6 +59,7 @@ export function Button({
         variant === 'danger' && styles.danger,
         !fullWidth && styles.autoWidth,
         pressed && !isDisabled && styles.pressed,
+        focused && !isDisabled && styles.focused,
         isDisabled && styles.disabled,
         style,
       ]}
@@ -114,11 +119,17 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   pressed: {
-    opacity: 0.86,
-    transform: [{ scale: 0.985 }],
+    opacity: states.pressedOpacity,
+    transform: [{ scale: states.pressedScale }],
+  },
+  focused: {
+    outlineWidth: states.focusRingWidth,
+    outlineColor: states.focusRingColor,
+    outlineStyle: 'solid',
+    outlineOffset: states.focusRingOffset,
   },
   disabled: {
-    opacity: 0.45,
+    opacity: states.disabledOpacity,
   },
   label: {
     fontSize: 16,

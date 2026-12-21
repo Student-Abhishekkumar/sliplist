@@ -5,37 +5,45 @@ export { receiptColors } from './receipt';
 
 /**
  * Anime-pop palette: sakura cream paper, bright white panels with deep indigo
- * "cel" outlines, hot-pink action ink, violet rules and lemon highlights.
- * High contrast values stay readable in bright shop lighting.
+ * "cel" outlines, deep-pink action ink, violet structure and lemon highlights.
+ * Pink is reserved for primary actions, selection and focus; violet/indigo
+ * carries rules, panels and secondary controls. All text pairs below meet
+ * WCAG AA (4.5:1) on their surfaces.
  */
 export const colors = {
   background: '#FFF3F8',
   backgroundElevated: '#FFFFFF',
   surface: '#FFFFFF',
-  surfaceHigh: '#FFE7F2',
-  surfacePressed: '#FFD2E4',
+  surfaceHigh: '#F2ECFF',
+  surfacePressed: '#E4DBFF',
   border: '#3B2A6B',
-  borderSubtle: '#ECD9F5',
-  divider: '#D9C2EE',
+  borderSubtle: '#DDD1F5',
+  divider: '#CBBEEC',
 
-  accent: '#FF3D7F',
-  accentPressed: '#D92663',
-  accentMuted: 'rgba(255, 61, 127, 0.12)',
-  accentBorder: 'rgba(255, 61, 127, 0.42)',
+  accent: '#CC1F5A',
+  accentPressed: '#A81447',
+  accentMuted: 'rgba(204, 31, 90, 0.10)',
+  accentBorder: 'rgba(204, 31, 90, 0.40)',
   onAccent: '#FFFFFF',
+
+  structure: '#5B4BD6',
+  structureMuted: 'rgba(91, 75, 214, 0.10)',
+  structureBorder: 'rgba(91, 75, 214, 0.38)',
 
   textPrimary: '#241B4B',
   textSecondary: '#51467A',
-  textMuted: '#7D719E',
-  textDisabled: '#ABA0C4',
+  textMuted: '#6B5F8C',
+  textDisabled: '#A79BC4',
 
   danger: '#D92D4B',
   dangerMuted: 'rgba(217, 45, 75, 0.10)',
   dangerBorder: 'rgba(217, 45, 75, 0.35)',
-  success: '#0E9F8A',
-  warning: '#C77700',
-  warningMuted: 'rgba(199, 119, 0, 0.12)',
-  warningBorder: 'rgba(199, 119, 0, 0.35)',
+  success: '#0B7A6B',
+  successMuted: 'rgba(11, 122, 107, 0.10)',
+  successBorder: 'rgba(11, 122, 107, 0.35)',
+  warning: '#9A5B00',
+  warningMuted: 'rgba(154, 91, 0, 0.12)',
+  warningBorder: 'rgba(154, 91, 0, 0.35)',
 
   overlay: 'rgba(36, 27, 75, 0.62)',
   scrim: 'rgba(36, 27, 75, 0.48)',
@@ -43,10 +51,23 @@ export const colors = {
   transparent: 'transparent',
 } as const;
 
+/**
+ * Interaction-state tokens shared by Button, Chip, IconButton, ToggleRow and
+ * TextField so pressed/disabled/focus feedback stays consistent everywhere.
+ */
+export const states = {
+  pressedOpacity: 0.82,
+  pressedScale: 0.98,
+  disabledOpacity: 0.45,
+  focusRingColor: colors.accent,
+  focusRingWidth: 2,
+  focusRingOffset: 2,
+} as const;
+
 /** Decorative anime-sketchbook accents (rules, margin, highlighter, tape). */
 export const notebook = {
-  rule: 'rgba(124, 92, 255, 0.16)',
-  marginRule: 'rgba(255, 61, 127, 0.55)',
+  rule: 'rgba(108, 92, 231, 0.14)',
+  marginRule: 'rgba(108, 92, 231, 0.55)',
   highlight: '#FFE45E',
   tape: '#FFC2DE',
 } as const;
@@ -55,7 +76,7 @@ export const notebook = {
 export const anime = {
   ink: '#241B4B',
   pink: '#FF3D7F',
-  violet: '#6C5CE7',
+  violet: '#5B4BD6',
   sky: '#39C5FF',
   lemon: '#FFE45E',
   blush: '#FFB7D5',

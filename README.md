@@ -96,12 +96,13 @@ flowchart LR
 - **Receipt studio** — auto-numbered slip header, shop/buyer details, GSTIN, payment mode, note,
   logo, UPI “Scan to pay” QR, and visibility toggles.
 - **Anime-pop interface** — sakura cream backdrop with sky/blush glows and sparkles, violet ruled
-  lines, hot-pink margin rules, deep indigo cel outlines, hard offset panel shadows, lemon
-  highlighter headings, bold italic display titles, and a matching anime-pop receipt palette for
-  preview, PDF, and PNG.
+  lines and margin rules, deep indigo cel outlines, hard offset panel shadows, lemon highlighter
+  headings, bold italic display titles, an AA-contrast deep-pink action accent, and a matching
+  anime-pop receipt palette for preview, PDF, and PNG.
 - **Polished shared primitives** — reusable bottom sheet (`BottomSheetModal`), 48dp touch targets,
-  pressed-scale feedback, accessible labels/roles, shared split-input builder, and consistent
-  section tabs/highlighter labels across screens.
+  shared pressed/disabled/focus state tokens across buttons, chips, toggles, and fields,
+  accessible labels/roles, shared split-input builder, and consistent section tabs/highlighter
+  labels across screens.
 - **One document model** — preview, PDF, and PNG all come from the same `SlipDocument`, ready for
   the share sheet.
 - **Reusable profile** — slip defaults, editable prefix, safe counter reset, English + Hindi UI.
@@ -235,8 +236,8 @@ Expo + React Native + TypeScript, with local SQLite and no backend.
   `ScreenHeader` highlighter title, `Card`, `Button`, `BottomSheetModal`, `PersonCard`, `TripCard`,
   receipt renderer, QR/logo pickers, paste preview, and voice sheet.
 - **`src/i18n/` + `src/theme/`** — typed English/Hindi copy (`t()` / `tCount()`) and the
-  anime-pop theme (`colors`, `anime` backdrop accents, `notebook` rules/highlighter, spacing,
-  radius, typography, navigation theme, and matching receipt palette).
+  anime-pop theme (`colors`, `states` interaction tokens, `anime` backdrop accents, `notebook`
+  rules/highlighter, spacing, radius, typography, navigation theme, and matching receipt palette).
 
 ```text
 Screen → Zustand action → TripRepository → SqliteTripRepository → expo-sqlite
@@ -337,8 +338,10 @@ Screen → Zustand action → TripRepository → SqliteTripRepository → expo-s
 
 Run `npm install && npm test` first, then keep these rules green:
 
-- **Anime-pop theme** — all colors flow through `src/theme`; keep the hot-pink accent, deep indigo
-  cel outlines, lemon highlighter, and sky/blush glow accents consistent.
+- **Anime-pop theme** — all colors flow through `src/theme`; keep the AA-contrast deep-pink action
+  accent for primary actions/selection/focus, violet/indigo for structure and rules, deep indigo cel
+  outlines, lemon highlighter, and sky/blush glow accents consistent. Use the shared `states`
+  tokens for pressed/disabled/focus feedback.
 - **Mobile design baseline** — follow the mobile design philosophy prompt from
   [`mustafakendiguzel/claude-code-ui-agents`](https://github.com/mustafakendiguzel/claude-code-ui-agents):
   48dp touch targets, 8px spacing rhythm, clear hierarchy, immediate pressed feedback, and

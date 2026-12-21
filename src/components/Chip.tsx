@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, states } from '../theme';
 import type { IoniconName } from './IconButton';
 
 interface ChipProps {
@@ -13,11 +14,14 @@ interface ChipProps {
 
 /** Large 48dp pill used for unit selection and quick filters. */
 export function Chip({ label, selected = false, onPress, icon, disabled = false }: ChipProps) {
+  const [focused, setFocused] = useState(false);
   const contentColor = selected ? colors.onAccent : colors.textPrimary;
 
   return (
     <Pressable
       onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled }}
@@ -26,6 +30,7 @@ export function Chip({ label, selected = false, onPress, icon, disabled = false 
         styles.base,
         selected && styles.selected,
         pressed && !disabled && (selected ? styles.selectedPressed : styles.pressed),
+        focused && !disabled && styles.focused,
         disabled && styles.disabled,
       ]}
     >
@@ -53,15 +58,21 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   pressed: {
-    backgroundColor: colors.surfaceHigh,
-    transform: [{ scale: 0.97 }],
+    backgroundColor: colors.surfacePressed,
+    transform: [{ scale: states.pressedScale }],
   },
   selectedPressed: {
     backgroundColor: colors.accentPressed,
-    transform: [{ scale: 0.97 }],
+    transform: [{ scale: states.pressedScale }],
+  },
+  focused: {
+    outlineWidth: states.focusRingWidth,
+    outlineColor: states.focusRingColor,
+    outlineStyle: 'solid',
+    outlineOffset: states.focusRingOffset,
   },
   disabled: {
-    opacity: 0.45,
+    opacity: states.disabledOpacity,
   },
   label: {
     color: colors.textPrimary,

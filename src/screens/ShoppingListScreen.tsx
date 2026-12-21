@@ -32,7 +32,7 @@ import type { TripsStackParamList } from '../navigation/types';
 import type { DraftPersonInput, ShoppingItem } from '../repositories';
 import { useShoppingStore } from '../store/useShoppingStore';
 import { useTripStore } from '../store/useTripStore';
-import { colors, notebook, radius, spacing, textStyles } from '../theme';
+import { colors, notebook, radius, spacing, states, textStyles } from '../theme';
 import { formatDisplayDate } from '../utils/date';
 import { logWarning } from '../utils/errors';
 import { formatPaise, paiseToInput, parseRupeesToPaise } from '../utils/money';
@@ -357,11 +357,14 @@ interface ToolButtonProps {
   loading?: boolean;
 }
 
-/** Compact labelled action for the workspace's list-import toolbar. */
+/** Compact labelled secondary action for the workspace's list-import toolbar. */
 function ToolButton({ icon, label, onPress, testID, loading = false }: ToolButtonProps) {
+  const [focused, setFocused] = useState(false);
   return (
     <Pressable
       onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       disabled={loading}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -370,13 +373,14 @@ function ToolButton({ icon, label, onPress, testID, loading = false }: ToolButto
       style={({ pressed }) => [
         styles.toolButton,
         pressed && !loading && styles.toolButtonPressed,
+        focused && !loading && styles.toolButtonFocused,
         loading && styles.disabled,
       ]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={colors.accent} />
+        <ActivityIndicator size="small" color={colors.structure} />
       ) : (
-        <Ionicons name={icon} size={20} color={colors.accent} />
+        <Ionicons name={icon} size={20} color={colors.structure} />
       )}
       <Text style={styles.toolButtonLabel} numberOfLines={1}>
         {label}
@@ -435,6 +439,7 @@ function ShoppingItemCard({
           ]}
         >
           {bought ? <Ionicons name="checkmark" size={22} color={colors.onAccent} /> : null}
+
         </Pressable>
 
         <View style={styles.itemInfo}>
@@ -484,14 +489,14 @@ function ShoppingItemCard({
               canEditPeople && pressed && !disabled && styles.peopleRowPressed,
             ]}
           >
-            <Ionicons name="people-outline" size={16} color={colors.textSecondary} />
+            <Ionicons name="people-outline" size={16} color={colors.structure} />
             <Text style={styles.peopleText} numberOfLines={2}>
               {participantSummary}
             </Text>
             {canEditPeople ? (
               <View style={styles.editPeopleHint}>
                 <Text style={styles.editPeopleLabel}>{t('shopping.editPeople')}</Text>
-                <Ionicons name="chevron-forward" size={15} color={colors.accent} />
+                <Ionicons name="chevron-forward" size={15} color={colors.structure} />
               </View>
             ) : null}
           </Pressable>
@@ -805,7 +810,7 @@ export function ShoppingListScreen({ navigation, route }: Props) {
       <ContentContainer style={styles.quickAddWrap}>
         <View style={styles.quickAddRow}>
           <View style={styles.quickAddInputWrap}>
-            <Ionicons name="add-circle-outline" size={20} color={colors.accent} />
+            <Ionicons name="add-circle-outline" size={20} color={colors.structure} />
             <TextInput
               ref={addInputRef}
               value={newItemName}
@@ -1070,7 +1075,7 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
     borderLeftColor: notebook.marginRule,
     borderBottomWidth: 2,
-    borderBottomColor: colors.accentBorder,
+    borderBottomColor: colors.divider,
     borderRadius: radius.lg,
     paddingLeft: spacing.md,
     paddingRight: spacing.sm,
@@ -1108,7 +1113,7 @@ const styles = StyleSheet.create({
   },
   toolsLabel: {
     ...textStyles.caption,
-    color: colors.accent,
+    color: colors.structure,
     fontWeight: '700',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
@@ -1129,19 +1134,23 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 2,
     borderColor: colors.border,
-    borderBottomWidth: 2,
-    borderBottomColor: colors.border,
     backgroundColor: colors.surface,
     shadowColor: colors.shadow,
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.18,
     shadowRadius: 0,
     shadowOffset: { width: 2, height: 2 },
     elevation: 2,
   },
   toolButtonPressed: {
-    backgroundColor: notebook.highlight,
-    borderColor: colors.accentBorder,
-    transform: [{ scale: 0.97 }],
+    backgroundColor: colors.surfacePressed,
+    opacity: states.pressedOpacity,
+    transform: [{ scale: states.pressedScale }],
+  },
+  toolButtonFocused: {
+    outlineWidth: states.focusRingWidth,
+    outlineColor: states.focusRingColor,
+    outlineStyle: 'solid',
+    outlineOffset: states.focusRingOffset,
   },
   toolButtonLabel: {
     color: colors.textPrimary,
@@ -1160,8 +1169,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   actionNoticeSuccess: {
-    backgroundColor: colors.accentMuted,
-    borderColor: colors.accentBorder,
+    backgroundColor: colors.successMuted,
+    borderColor: colors.successBorder,
   },
   actionNoticeError: {
     backgroundColor: colors.dangerMuted,
@@ -1201,7 +1210,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
     borderLeftWidth: 3,
-    borderLeftColor: colors.accentBorder,
+    borderLeftColor: colors.structureBorder,
   },
   itemCardBought: {
     borderColor: colors.borderSubtle,
@@ -1218,7 +1227,7 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: colors.accentBorder,
+    borderColor: colors.structureBorder,
     backgroundColor: colors.backgroundElevated,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1228,8 +1237,8 @@ const styles = StyleSheet.create({
     borderColor: colors.accentPressed,
   },
   tickPressed: {
-    opacity: 0.75,
-    transform: [{ scale: 0.94 }],
+    opacity: states.pressedOpacity,
+    transform: [{ scale: states.pressedScale }],
   },
   itemInfo: {
     flex: 1,
@@ -1306,7 +1315,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   priceButtonPressed: {
-    opacity: 0.75,
+    opacity: states.pressedOpacity,
   },
   itemFooter: {
     flexDirection: 'row',
@@ -1325,10 +1334,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
-    backgroundColor: colors.backgroundElevated,
+    backgroundColor: colors.surfaceHigh,
   },
   peopleRowPressed: {
-    backgroundColor: colors.surfaceHigh,
+    backgroundColor: colors.surfacePressed,
+    opacity: states.pressedOpacity,
   },
   peopleText: {
     flex: 1,
@@ -1343,7 +1353,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   editPeopleLabel: {
-    color: colors.accent,
+    color: colors.structure,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -1356,11 +1366,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.dangerBorder,
-    backgroundColor: colors.dangerMuted,
+    borderColor: colors.transparent,
+    backgroundColor: colors.transparent,
   },
   deleteButtonPressed: {
-    opacity: 0.75,
+    backgroundColor: colors.dangerMuted,
+    opacity: states.pressedOpacity,
   },
   deleteButtonLabel: {
     color: colors.danger,
@@ -1368,7 +1379,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   disabled: {
-    opacity: 0.45,
+    opacity: states.disabledOpacity,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -1402,7 +1413,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     overflow: 'hidden',
     borderBottomWidth: 2,
-    borderBottomColor: colors.accentBorder,
+    borderBottomColor: colors.structureBorder,
   },
   dockRow: {
     flexDirection: 'row',

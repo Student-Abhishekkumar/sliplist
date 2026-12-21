@@ -9,7 +9,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, states } from '../theme';
 
 interface TextFieldProps extends TextInputProps {
   label?: string;
@@ -34,6 +34,7 @@ export function TextField({
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const hasError = Boolean(error);
+  const isDisabled = rest.editable === false;
 
   return (
     <View style={containerStyle}>
@@ -42,6 +43,7 @@ export function TextField({
         {...rest}
         accessibilityLabel={rest.accessibilityLabel ?? label}
         accessibilityHint={rest.accessibilityHint ?? (error ?? helper)}
+        accessibilityState={{ ...rest.accessibilityState, disabled: isDisabled }}
         multiline={multiline}
         placeholderTextColor={colors.textMuted}
         selectionColor={colors.accent}
@@ -59,6 +61,7 @@ export function TextField({
           multiline && styles.multiline,
           focused && styles.inputFocused,
           hasError && styles.inputError,
+          isDisabled && styles.disabled,
           style,
           inputStyle,
         ]}
@@ -105,10 +108,17 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
     borderBottomColor: colors.accent,
     backgroundColor: colors.backgroundElevated,
+    outlineWidth: states.focusRingWidth,
+    outlineColor: states.focusRingColor,
+    outlineStyle: 'solid',
+    outlineOffset: states.focusRingOffset,
   },
   inputError: {
     borderColor: colors.danger,
     borderBottomColor: colors.danger,
+  },
+  disabled: {
+    opacity: states.disabledOpacity,
   },
   error: {
     color: colors.danger,

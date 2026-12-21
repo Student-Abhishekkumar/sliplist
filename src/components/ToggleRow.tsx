@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '../theme';
+import { colors, radius, spacing, states } from '../theme';
 
 interface ToggleRowProps {
   label: string;
@@ -17,9 +18,12 @@ export function ToggleRow({
   description,
   disabled = false,
 }: ToggleRowProps) {
+  const [focused, setFocused] = useState(false);
   return (
     <Pressable
       onPress={() => onChange(!value)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityLabel={label}
@@ -27,6 +31,7 @@ export function ToggleRow({
       style={({ pressed }) => [
         styles.row,
         pressed && !disabled && styles.pressed,
+        focused && !disabled && styles.focused,
         disabled && styles.disabled,
       ]}
     >
@@ -54,9 +59,16 @@ const styles = StyleSheet.create({
   },
   pressed: {
     backgroundColor: colors.surfaceHigh,
+    opacity: states.pressedOpacity,
+  },
+  focused: {
+    outlineWidth: states.focusRingWidth,
+    outlineColor: states.focusRingColor,
+    outlineStyle: 'solid',
+    outlineOffset: states.focusRingOffset,
   },
   disabled: {
-    opacity: 0.45,
+    opacity: states.disabledOpacity,
   },
   textWrap: {
     flex: 1,
