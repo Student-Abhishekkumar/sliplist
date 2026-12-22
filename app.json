@@ -2,11 +2,11 @@
   "expo": {
     "name": "SlipList",
     "slug": "sliplist",
-    "version": "1.0.1",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#FFF3F8",
+    "backgroundColor": "#FBF8F5",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.sliplist.app"
@@ -14,7 +14,7 @@
     "android": {
       "package": "com.sliplist.app",
       "adaptiveIcon": {
-        "backgroundColor": "#000000",
+        "backgroundColor": "#FBF8F5",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
