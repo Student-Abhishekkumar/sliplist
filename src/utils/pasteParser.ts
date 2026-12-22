@@ -1,3 +1,4 @@
+import { COMMON_ITEM_NAMES } from './commonItems';
 import { isUnit, MAX_QTY_MILLI, parseQtyToMilli, QTY_SCALE, type Unit } from './quantity';
 import { cleanName, normalizeName } from './text';
 
@@ -183,7 +184,8 @@ const STANDALONE_NAME_RE =
 const PLACEHOLDER_LINE_RE =
   /^(?:<[^>]+ omitted>|(?:image|audio|video|sticker|gif|document|contact card) omitted|this message was deleted|messages and calls are end-to-end encrypted\.?|missed (?:voice|video) call)$/iu;
 
-const ITEM_SPLIT_RE = /(?:,|;|\+|&|\s+(?:and|aur)\s+|\s+और\s+)/iu;
+const ITEM_SEPARATOR_AT_START_RE = /^(?:,|;|\+|&|\s+(?:and|aur)\s+|\s+और\s+)/iu;
+const BRACKET_PAIRS: Readonly<Record<string, string>> = { '[': ']', '(': ')', '{': '}' };
 const EDGE_TRIM_RE = /^[\s,;:+&|~*_=<>"'“”‘’!?।.-]+|[\s,;:+&|~*_=<>"'“”‘’!?।.-]+$/gu;
 
 function foldDevanagariDigits(input: string): string {
@@ -529,6 +531,7 @@ function parseItemSegment(
   rawName = cleanName(rawName);
   rawName = rawName.replace(LEADING_OF_RE, '');
   rawName = cleanName(rawName);
+  rawName = normalizeBracketSpacing(rawName);
 
   if (rawName === '') return { ok: false, reason: 'no-item-name' };
   if (rawName.length > MAX_ITEM_NAME_LENGTH) return { ok: false, reason: 'unrecognized' };
@@ -558,11 +561,57 @@ function parseItemSegment(
   };
 }
 
+/**
+ * Tidy spaces just inside brackets so "[ khane ka ]" reads as "[khane ka]".
+ * Only whitespace inside brackets changes; words are never altered.
+ */
+function normalizeBracketSpacing(value: string): string {
+  return value
+    .replace(/\[\s+/gu, '[')
+    .replace(/\s+\]/gu, ']')
+    .replace(/\(\s+/gu, '(')
+    .replace(/\s+\)/gu, ')')
+    .replace(/\{\s+/gu, '{')
+    .replace(/\s+\}/gu, '}');
+}
+
+/**
+ * Split an item line on ",", ";", "+", "&", "and"/"aur" but keep anything
+ * inside [..], (..) or {..} together, so notes such as
+ * "Kapada [Formal, Informal]" stay one item instead of being cut in half.
+ */
 function splitItemSegments(text: string): string[] {
-  return text
-    .split(ITEM_SPLIT_RE)
-    .map((part) => part.trim())
-    .filter((part) => part !== '');
+  const segments: string[] = [];
+  const closers: string[] = [];
+  let current = '';
+
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index] as string;
+    const closer = BRACKET_PAIRS[char];
+    if (closer !== undefined) {
+      closers.push(closer);
+      current += char;
+      continue;
+    }
+    if (closers.length > 0 && char === closers[closers.length - 1]) {
+      closers.pop();
+      current += char;
+      continue;
+    }
+    if (closers.length === 0) {
+      const separator = ITEM_SEPARATOR_AT_START_RE.exec(text.slice(index));
+      if (separator !== null) {
+        segments.push(current);
+        current = '';
+        index += separator[0].length - 1;
+        continue;
+      }
+    }
+    current += char;
+  }
+
+  segments.push(current);
+  return segments.map((part) => part.trim()).filter((part) => part !== '');
 }
 
 /* -------------------------------------------------------------------------- */
@@ -634,6 +683,12 @@ function buildCatalogIndex(
   return new CatalogIndex(Array.from(byKey.values()));
 }
 
+function isPluralPair(a: string, b: string): boolean {
+  const pluralOf = (base: string, other: string): boolean =>
+    other === `${base}s` || other === `${base}es`;
+  return pluralOf(a, b) || pluralOf(b, a);
+}
+
 class CatalogIndex {
   private readonly candidates: readonly CatalogCandidate[];
 
@@ -661,10 +716,19 @@ class CatalogIndex {
     for (const candidate of this.candidates) {
       if (candidate.key === key) return undefined; // Already canonical.
       if ((candidate.codepoints[0] ?? '') !== inputFirst) continue;
+      // "Chargers" vs "Charger" (or "Shoe" vs "Shoes") is not a typo worth flagging.
+      if (isPluralPair(key, candidate.key)) continue;
 
       const longest = Math.max(inputLength, candidate.codepoints.length);
       if (longest < 4) continue; // Too short for safe typo suggestions.
-      const maxDistance = Math.max(1, Math.floor(longest * 0.34));
+      // When the first two letters agree, allow one extra edit so short words
+      // like "Sope" still find "Soap"; otherwise keep the tighter budget.
+      const sharedStart =
+        inputLength >= 2 &&
+        candidate.codepoints.length >= 2 &&
+        input[0] === candidate.codepoints[0] &&
+        input[1] === candidate.codepoints[1];
+      const maxDistance = Math.max(sharedStart ? 2 : 1, Math.floor(longest * 0.34));
       // Cheap lower-bound check before running the full distance table.
       if (Math.abs(inputLength - candidate.codepoints.length) > maxDistance) continue;
 
@@ -911,7 +975,10 @@ export function parsePastedList(
   const defaultPersonName = cleanName(options.defaultPersonName ?? DEFAULT_PERSON_NAME) || DEFAULT_PERSON_NAME;
   const defaultUnit: Unit =
     options.defaultUnit && isUnit(options.defaultUnit) ? options.defaultUnit : FALLBACK_UNIT;
-  const catalog = buildCatalogIndex(options.catalog);
+  const catalog = buildCatalogIndex([
+    ...(options.catalog ?? []),
+    ...COMMON_ITEM_NAMES,
+  ]);
 
   const knownPeople = new Map<string, string>();
   for (const person of options.knownPeople ?? []) {

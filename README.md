@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img alt="210 Jest tests passing" src="https://img.shields.io/badge/jest-210_passing-2EA043?style=flat-square" />
+  <img alt="229 Jest tests passing" src="https://img.shields.io/badge/jest-229_passing-2EA043?style=flat-square" />
   <img alt="TypeScript strict mode" src="https://img.shields.io/badge/typescript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/expo-SDK_58-000020?style=flat-square&logo=expo&logoColor=white" />
   <img alt="Anime-pop UI" src="https://img.shields.io/badge/UI-anime_pop-FF3D7F?style=flat-square" />
@@ -86,8 +86,12 @@ flowchart LR
   opens multi-page OCR capture; Voice opens speech-to-list with an editable transcript and parsed
   preview. On Android Expo Go, Voice opens the phone’s own speech input dialog; where in-app speech
   is unavailable (e.g. iOS Expo Go), it offers a **Use keyboard microphone** shortcut to the item box.
-- **Nothing silently dropped** — unclear lines stay in **Needs review**; catalog hints suggest,
-  never rename.
+- **Nothing silently dropped** – unclear lines stay in **Needs review**; catalog hints suggest,
+  never rename. Bracketed notes stay with their item (`Kapada [Formal, Informal]` is one line), and
+  built-in everyday items add spelling hints (e.g. `Sope` → Soap) without changing what you typed.
+- **Update check in Settings** – shows the installed version, checks GitHub Releases when Settings
+  opens (and on tap), and offers the new APK download when a newer build is published. The check is
+  the only network call the app makes; nothing about your slips is sent.
 - **Merged shopping list** — same name + unit combines into one line, with tick-offs, inline
   prices, per-unit pricing via the keypad button, and a **Delete** button on every line (with
   confirmation) so ingredients can be removed straight from the workspace.
@@ -174,7 +178,7 @@ npx expo run:ios
 
 | Check | Result |
 |:---|:---|
-| Jest suite | **16 suites, 210 tests passed** |
+| Jest suite | **17 suites, 229 tests passed** |
 | TypeScript strict typecheck | **Passed** |
 | Expo Doctor | **20/20 checks passed** |
 | Android production bundle export | **Passed** |

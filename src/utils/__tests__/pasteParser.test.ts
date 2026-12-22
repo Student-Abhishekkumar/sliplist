@@ -557,3 +557,106 @@ describe('catalog fuzzy suggestions', () => {
     expect(itemsOf(result, 'Me')[0]).toMatchObject({ name: 'rice', qtyMilli: 2000, unit: 'kg' });
   });
 });
+
+describe('paste parser — bracketed notes and bullet lists', () => {
+  it('keeps separators inside [..] / (..) so bracketed notes stay one item', () => {
+    const result = parsePastedList(
+      ['2 kg atta (chakki, fresh)', '1 L oil [mustard, filtered]', 'soap and 1 kg sugar'].join('\n'),
+    );
+
+    expect(result.unassigned).toEqual([]);
+    expect(itemsOf(result, 'Me').map((entry) => entry.name)).toEqual([
+      'atta (chakki, fresh)',
+      'oil [mustard, filtered]',
+      'soap',
+      'sugar',
+    ]);
+  });
+
+  it('still splits separators outside brackets on the same line', () => {
+    const result = parsePastedList('Rahul: 1 kg rice, 2 kg sugar (fine, white), 1 L oil');
+
+    expect(result.unassigned).toEqual([]);
+    expect(itemsOf(result, 'Rahul').map((entry) => entry.name)).toEqual([
+      'rice',
+      'sugar (fine, white)',
+      'oil',
+    ]);
+  });
+
+  it('parses the 17-line bullet shopping list without mangling bracketed items', () => {
+    const sample = [
+      '* 2 underwear ',
+      '* 1 gangi',
+      '* Bartan [ khane ka ]',
+      '* Kapada [ Formal, Informal]',
+      '* Money [Online / Offline]',
+      '* Toothbrush ',
+      '* Toothpaste',
+      '* Sope',
+      '* chadr and kambal',
+      '* pillow ',
+      '* Chargers',
+      '* Locker Bag aur tala chavi',
+      '* Achaar',
+      '* Shoes, Sandel and shocks',
+      '* Kanghi',
+      '* Facecream and Facewash',
+      '* Bottle and Tiffin',
+    ].join('\n');
+
+    const result = parsePastedList(sample);
+
+    expect(result.unassigned).toEqual([]);
+    expect(result.people.map((person) => person.name)).toEqual(['Me']);
+    expect(itemsOf(result, 'Me').map((entry) => entry.name)).toEqual([
+      'underwear',
+      'gangi',
+      'Bartan [khane ka]',
+      'Kapada [Formal, Informal]',
+      'Money [Online / Offline]',
+      'Toothbrush',
+      'Toothpaste',
+      'Sope',
+      'chadr',
+      'kambal',
+      'pillow',
+      'Chargers',
+      'Locker Bag',
+      'tala chavi',
+      'Achaar',
+      'Shoes',
+      'Sandel',
+      'shocks',
+      'Kanghi',
+      'Facecream',
+      'Facewash',
+      'Bottle',
+      'Tiffin',
+    ]);
+
+    const items = itemsOf(result, 'Me');
+    // Explicit quantities survive; items without one default to 1 piece (low confidence).
+    expect(items[0]).toMatchObject({ name: 'underwear', qtyMilli: 2000, confidence: 'high' });
+    expect(items[1]).toMatchObject({ name: 'gangi', qtyMilli: 1000, confidence: 'high' });
+    expect(items[2]).toMatchObject({ qtyMilli: 1000, unit: 'piece', confidence: 'low' });
+
+    // Names are never renamed; typos only get a hint from the built-in item list.
+    const suggestionOf = (name: string): string | undefined =>
+      items.find((entry) => entry.name === name)?.suggestion;
+    expect(suggestionOf('Sope')).toBe('Soap');
+    expect(suggestionOf('Sandel')).toBe('Sandal');
+    expect(suggestionOf('shocks')).toBe('Socks');
+    expect(suggestionOf('chadr')).toBe('Chadar');
+    // Exact and simple plural forms do not trigger noisy hints.
+    expect(suggestionOf('Chargers')).toBeUndefined();
+    expect(suggestionOf('Shoes')).toBeUndefined();
+    expect(suggestionOf('pillow')).toBeUndefined();
+  });
+
+  it('suggests a short-name typo from the built-in list without touching the catalog API', () => {
+    expect(suggestCatalogName('sope', [])).toBeUndefined(); // catalog-only helper stays opt-in
+    const result = parsePastedList('* Sope');
+    expect(itemsOf(result, 'Me')[0]).toMatchObject({ name: 'Sope', suggestion: 'Soap' });
+  });
+});

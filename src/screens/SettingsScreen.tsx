@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
@@ -16,6 +16,7 @@ import { t } from '../i18n';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useSlipStore } from '../store/useSlipStore';
 import { colors, monoFont, notebook, radius, spacing, textStyles } from '../theme';
+import { logWarning } from '../utils/errors';
 import {
   formatSlipNo,
   normalizeSlipPrefix,
@@ -23,11 +24,25 @@ import {
   PAYMENT_MODE_KEYS,
   type SlipProfile,
 } from '../utils/slipProfile';
-
-const APP_VERSION = '1.0.0';
+import {
+  APP_VERSION,
+  checkForUpdate,
+  type ReleaseInfo,
+  type UpdateCheckErrorCode,
+} from '../utils/updates';
 
 type ProfileNotice = 'saved' | null;
 type NumberingNotice = 'prefixSaved' | 'resetDone' | null;
+
+type UpdateState =
+  | { status: 'idle' }
+  | { status: 'checking' }
+  | { status: 'available'; release: ReleaseInfo }
+  | { status: 'latest' }
+  | { status: 'error'; code: UpdateCheckErrorCode };
+
+/** Auto-check at most this often per app session when Settings regains focus. */
+const AUTO_CHECK_INTERVAL_MS = 10 * 60 * 1000;
 
 function filterPrefixInput(value: string): string {
   return value
@@ -64,12 +79,55 @@ export function SettingsScreen() {
   const [prefixInput, setPrefixInput] = useState(() => profile.slipPrefix);
   const [numberingNotice, setNumberingNotice] = useState<NumberingNotice>(null);
   const [numberingError, setNumberingError] = useState<string | null>(null);
+  const [updateState, setUpdateState] = useState<UpdateState>({ status: 'idle' });
+  const checkingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const lastAutoCheckAtRef = useRef(0);
   const header = useCollapsibleHeader();
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const runUpdateCheck = useCallback(async () => {
+    if (checkingRef.current) return;
+    checkingRef.current = true;
+    setUpdateState({ status: 'checking' });
+    const result = await checkForUpdate();
+    checkingRef.current = false;
+    if (!mountedRef.current) return;
+    if (result.status === 'update') {
+      setUpdateState({ status: 'available', release: result.release });
+    } else if (result.status === 'latest') {
+      setUpdateState({ status: 'latest' });
+    } else {
+      setUpdateState({ status: 'error', code: result.code });
+    }
+  }, []);
+
+  const handleCheckUpdates = useCallback(() => {
+    void runUpdateCheck();
+  }, [runUpdateCheck]);
+
+  const openUpdateLink = useCallback((url: string) => {
+    void Linking.openURL(url).catch((error) => {
+      logWarning('updates.open', error);
+      Alert.alert(t('settings.updatesTitle'), t('settings.updatesOpenError'));
+    });
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       void loadSlipCounter();
-    }, [loadSlipCounter]),
+      const now = Date.now();
+      if (now - lastAutoCheckAtRef.current >= AUTO_CHECK_INTERVAL_MS) {
+        lastAutoCheckAtRef.current = now;
+        void runUpdateCheck();
+      }
+    }, [loadSlipCounter, runUpdateCheck]),
   );
 
   // Keep the prefix field in sync if the saved prefix changes elsewhere.
@@ -372,13 +430,83 @@ export function SettingsScreen() {
             />
           </Card>
 
+          <Card style={styles.sectionCard}>
+            <View style={styles.cardHeader}>
+              <View style={styles.iconWrap}>
+                <Ionicons name="cloud-download-outline" size={22} color={colors.accent} />
+              </View>
+              <View style={styles.cardHeaderText}>
+                <Text style={styles.cardTitle}>{t('settings.updatesTitle')}</Text>
+                <Text style={styles.hint}>{t('settings.updatesHint')}</Text>
+              </View>
+            </View>
+
+            <Text style={styles.version}>
+              {t('settings.updatesCurrent', { version: APP_VERSION })}
+            </Text>
+
+            {updateState.status === 'checking' ? (
+              <Text style={styles.body} accessibilityLiveRegion="polite">
+                {t('settings.updatesChecking')}
+              </Text>
+            ) : null}
+
+            {updateState.status === 'latest' ? (
+              <Text style={styles.success} accessibilityLiveRegion="polite">
+                {t('settings.updatesLatest')}
+              </Text>
+            ) : null}
+
+            {updateState.status === 'available' ? (
+              <View style={styles.updateBox}>
+                <Text style={styles.updateTitle}>
+                  {t('settings.updatesAvailable', { version: updateState.release.version })}
+                </Text>
+                {updateState.release.notes !== '' ? (
+                  <Text style={styles.updateNotes} numberOfLines={4}>
+                    {updateState.release.notes}
+                  </Text>
+                ) : null}
+                <Button
+                  label={t('settings.updatesDownload')}
+                  icon="download-outline"
+                  onPress={() =>
+                    openUpdateLink(updateState.release.apkUrl ?? updateState.release.releaseUrl)
+                  }
+                />
+                <Button
+                  label={t('settings.updatesReleaseNotes')}
+                  variant="secondary"
+                  icon="open-outline"
+                  onPress={() => openUpdateLink(updateState.release.releaseUrl)}
+                />
+              </View>
+            ) : null}
+
+            {updateState.status === 'error' ? (
+              <Text style={styles.error} accessibilityLiveRegion="polite">
+                {updateState.code === 'not-found'
+                  ? t('settings.updatesNotFound')
+                  : t('settings.updatesError')}
+              </Text>
+            ) : null}
+
+            <Button
+              label={t('settings.updatesCheck')}
+              variant="secondary"
+              icon="refresh-outline"
+              loading={updateState.status === 'checking'}
+              disabled={updateState.status === 'checking'}
+              onPress={handleCheckUpdates}
+            />
+          </Card>
+
           <Card style={styles.aboutCard}>
             <Text style={styles.cardTitle}>{t('settings.aboutTitle')}</Text>
             <View style={styles.row}>
               <Ionicons name="cloud-offline-outline" size={20} color={colors.accent} />
               <Text style={styles.body}>{t('settings.aboutOffline')}</Text>
             </View>
-            <Text style={styles.version}>{t('settings.version', { version: APP_VERSION })}</Text>
           </Card>
         </ContentContainer>
       </ScrollView>
@@ -473,6 +601,23 @@ const styles = StyleSheet.create({
     fontSize: 18,
     lineHeight: 24,
     fontWeight: '700',
+  },
+  updateBox: {
+    backgroundColor: notebook.highlight,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    gap: spacing.sm,
+  },
+  updateTitle: {
+    ...textStyles.label,
+    color: colors.accent,
+    fontWeight: '700',
+  },
+  updateNotes: {
+    ...textStyles.secondary,
   },
   success: {
     color: colors.success,
