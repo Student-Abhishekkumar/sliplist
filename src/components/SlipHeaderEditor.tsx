@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { PAYMENT_MODES, type SlipHideFlags } from '../db/models';
 import { t } from '../i18n';
-import { colors, monoFont, notebook, radius, spacing, textStyles } from '../theme';
+import { colors, monoFont, radius, spacing, textStyles } from '../theme';
 import { formatReceiptDateTime, type SlipHeaderFields } from '../utils/slip';
 import { PAYMENT_MODE_KEYS } from '../utils/slipProfile';
 import { Card } from './Card';
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: radius.md,
-    backgroundColor: notebook.highlight,
+    backgroundColor: colors.accentMuted,
     borderWidth: 1,
     borderColor: colors.accentBorder,
     alignItems: 'center',
@@ -303,11 +303,9 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   slipNoBox: {
-    backgroundColor: notebook.highlight,
+    backgroundColor: colors.surfaceHigh,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderBottomWidth: 2.5,
-    borderBottomColor: colors.accentBorder,
+    borderColor: colors.borderSubtle,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,

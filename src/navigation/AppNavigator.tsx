@@ -69,12 +69,17 @@ export function AppNavigator() {
 
   const bottomInset = Math.max(insets.bottom, spacing.sm);
   const tabBarStyle = {
-    backgroundColor: colors.backgroundElevated,
-    borderTopColor: colors.divider,
-    borderTopWidth: 2,
-    height: 64 + bottomInset,
-    paddingTop: 4,
+    backgroundColor: colors.surface,
+    borderTopColor: colors.borderSubtle,
+    borderTopWidth: 1,
+    height: 66 + bottomInset,
+    paddingTop: 6,
     paddingBottom: bottomInset,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: -4 },
+    elevation: 8,
   };
 
   return (
@@ -85,7 +90,7 @@ export function AppNavigator() {
           tabBarActiveTintColor: colors.accent,
           tabBarInactiveTintColor: colors.textMuted,
           tabBarStyle,
-          tabBarItemStyle: { borderRadius: 14, marginVertical: 4, marginHorizontal: 6 },
+          tabBarItemStyle: { borderRadius: 16, marginVertical: 4, marginHorizontal: 6 },
           tabBarActiveBackgroundColor: colors.accentMuted,
           tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
           tabBarHideOnKeyboard: true,

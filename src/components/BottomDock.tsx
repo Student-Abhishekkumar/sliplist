@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, layout, spacing } from '../theme';
+import { colors, layout, shadows, spacing } from '../theme';
 
 interface BottomDockProps {
   children: ReactNode;
@@ -26,16 +26,12 @@ export function BottomDock({ children, insetBottom = true }: BottomDockProps) {
 
 const styles = StyleSheet.create({
   dock: {
-    backgroundColor: colors.backgroundElevated,
-    borderTopWidth: 3,
-    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
     paddingTop: spacing.md,
     paddingHorizontal: spacing.lg,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.2,
-    shadowRadius: 0,
-    shadowOffset: { width: 0, height: -3 },
-    elevation: 6,
+    ...shadows.dock,
   },
   inner: {
     width: '100%',

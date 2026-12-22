@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { anime, colors, layout, notebook } from '../theme';
+import { anime, colors, layout } from '../theme';
 
 interface ScreenProps {
   children: ReactNode;
@@ -9,27 +9,21 @@ interface ScreenProps {
   edges?: readonly Edge[];
 }
 
-/** Anime sketchbook backdrop: sky/blush glows and ruled paper (no floating glyphs). */
-function AnimeBackdrop() {
+/** Soft paper backdrop: two gentle corner glows, no ruled lines or margins. */
+function SoftBackdrop() {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <View style={styles.skyGlow} />
       <View style={styles.blushGlow} />
-      <View style={styles.marginLine} />
-      <View style={styles.ruled}>
-        {Array.from({ length: 48 }, (_, index) => (
-          <View key={index} style={styles.ruleLine} />
-        ))}
-      </View>
     </View>
   );
 }
 
-/** Full-screen anime-pop paper container. Bottom edge is opt-in for docked footers. */
+/** Full-screen paper container. Bottom edge is opt-in for docked footers. */
 export function Screen({ children, style, edges = ['top', 'left', 'right'] }: ScreenProps) {
   return (
     <SafeAreaView edges={edges} style={[styles.screen, style]}>
-      <AnimeBackdrop />
+      <SoftBackdrop />
       {children}
     </SafeAreaView>
   );
@@ -60,36 +54,20 @@ const styles = StyleSheet.create({
   },
   skyGlow: {
     position: 'absolute',
-    top: -90,
-    right: -80,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
+    top: -140,
+    right: -100,
+    width: 320,
+    height: 320,
+    borderRadius: 160,
     backgroundColor: anime.skyGlow,
   },
   blushGlow: {
     position: 'absolute',
-    bottom: 60,
-    left: -110,
-    width: 260,
-    height: 260,
-    borderRadius: 130,
+    bottom: 40,
+    left: -140,
+    width: 340,
+    height: 340,
+    borderRadius: 170,
     backgroundColor: anime.blushGlow,
-  },
-  marginLine: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 26,
-    width: 1.5,
-    backgroundColor: notebook.marginRule,
-  },
-  ruled: {
-    flex: 1,
-  },
-  ruleLine: {
-    height: 34,
-    borderBottomWidth: 1,
-    borderBottomColor: notebook.rule,
   },
 });

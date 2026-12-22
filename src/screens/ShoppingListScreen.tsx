@@ -33,7 +33,7 @@ import type { TripsStackParamList } from '../navigation/types';
 import type { DraftPersonInput, ShoppingItem } from '../repositories';
 import { useShoppingStore } from '../store/useShoppingStore';
 import { useTripStore } from '../store/useTripStore';
-import { colors, notebook, radius, spacing, states, textStyles } from '../theme';
+import { colors, layout, radius, shadows, spacing, states, textStyles } from '../theme';
 import { formatDisplayDate, titleIncludesDate } from '../utils/date';
 import { logWarning } from '../utils/errors';
 import { formatPaise, paiseToInput, parseRupeesToPaise } from '../utils/money';
@@ -1085,7 +1085,7 @@ const styles = StyleSheet.create({
   },
   stateWrap: {
     width: '100%',
-    maxWidth: 680,
+    maxWidth: layout.maxContentWidth,
     gap: spacing.md,
   },
   quickAddWrap: {
@@ -1095,18 +1095,10 @@ const styles = StyleSheet.create({
   },
   addBox: {
     backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderLeftWidth: 4,
-    borderLeftColor: notebook.marginRule,
-    borderBottomWidth: 2,
-    borderBottomColor: colors.divider,
-    borderRadius: radius.md,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.22,
-    shadowRadius: 0,
-    shadowOffset: { width: 2, height: 2 },
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radius.lg,
+    ...shadows.card,
   },
   quickAddRow: {
     flexDirection: 'row',
@@ -1166,10 +1158,10 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.divider,
     backgroundColor: colors.surfaceHigh,
-    borderBottomLeftRadius: radius.md - 2,
-    borderBottomRightRadius: radius.md - 2,
+    borderBottomLeftRadius: radius.lg - 1,
+    borderBottomRightRadius: radius.lg - 1,
     paddingHorizontal: spacing.xs,
-    paddingVertical: 2,
+    paddingVertical: spacing.xs,
   },
   toolDivider: {
     width: 1,
@@ -1241,7 +1233,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     width: '100%',
-    maxWidth: 680,
+    maxWidth: layout.maxContentWidth,
     alignSelf: 'center',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,
@@ -1255,15 +1247,12 @@ const styles = StyleSheet.create({
     height: spacing.md,
   },
   itemCard: {
-    padding: spacing.md,
+    padding: spacing.md + 2,
     gap: spacing.md,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.structureBorder,
   },
   itemCardBought: {
     borderColor: colors.borderSubtle,
-    borderLeftColor: colors.borderSubtle,
-    backgroundColor: colors.backgroundElevated,
+    backgroundColor: colors.background,
   },
   itemTopRow: {
     flexDirection: 'row',
@@ -1274,10 +1263,10 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     width: 44,
     height: 44,
-    borderRadius: 10,
-    borderWidth: 2,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
     borderColor: colors.structureBorder,
-    backgroundColor: colors.backgroundElevated,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1306,14 +1295,9 @@ const styles = StyleSheet.create({
   },
   itemName: {
     ...textStyles.heading,
-    backgroundColor: notebook.highlight,
-    paddingHorizontal: 4,
-    borderRadius: 4,
-    overflow: 'hidden',
   },
   itemNameBought: {
     color: colors.textMuted,
-    backgroundColor: colors.transparent,
     textDecorationLine: 'line-through',
   },
   itemQty: {
@@ -1330,15 +1314,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: radius.md,
     borderWidth: 1.5,
-    borderColor: colors.accentBorder,
-    borderBottomWidth: 2.5,
-    backgroundColor: colors.backgroundElevated,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
     paddingLeft: spacing.xs + 2,
     paddingRight: 0,
   },
   priceBoxFocused: {
     borderColor: colors.accent,
-    backgroundColor: notebook.highlight,
+    backgroundColor: colors.surface,
   },
   priceBoxInvalid: {
     borderColor: colors.danger,
@@ -1446,10 +1429,10 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   summaryLabel: {
-    color: colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.3,
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
   summaryCaption: {
@@ -1460,17 +1443,12 @@ const styles = StyleSheet.create({
     minWidth: 0,
     maxWidth: '55%',
     color: colors.textPrimary,
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: '800',
+    letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
-    backgroundColor: notebook.highlight,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: 6,
-    overflow: 'hidden',
-    borderBottomWidth: 2,
-    borderBottomColor: colors.structureBorder,
   },
   dockRow: {
     flexDirection: 'row',

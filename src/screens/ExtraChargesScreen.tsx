@@ -16,7 +16,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import { useShoppingStore } from '../store/useShoppingStore';
-import { colors, notebook, spacing, textStyles } from '../theme';
+import { colors, spacing, textStyles } from '../theme';
 import { formatSignedPaise } from '../utils/money';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'ExtraCharges'>;
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
   },
   stateWrap: {
     width: '100%',
-    maxWidth: 680,
+    maxWidth: 760,
     gap: spacing.md,
   },
   bannerWrap: {
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     width: '100%',
-    maxWidth: 680,
+    maxWidth: 760,
     alignSelf: 'center',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,
@@ -251,12 +251,8 @@ const styles = StyleSheet.create({
   extraLabel: {
     ...textStyles.bodyStrong,
     fontSize: 15,
-    backgroundColor: notebook.highlight,
     alignSelf: 'flex-start',
     maxWidth: '100%',
-    paddingHorizontal: 4,
-    borderRadius: 4,
-    overflow: 'hidden',
   },
   extraKind: {
     ...textStyles.caption,
@@ -282,27 +278,22 @@ const styles = StyleSheet.create({
   totalLabel: {
     flex: 1,
     minWidth: 0,
-    color: colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.3,
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
   totalAmount: {
     minWidth: 0,
     maxWidth: '55%',
     color: colors.textPrimary,
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '800',
+    letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
-    backgroundColor: notebook.highlight,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: 6,
-    overflow: 'hidden',
-    borderBottomWidth: 2,
-    borderBottomColor: colors.accentBorder,
   },
   totalAmountDiscount: {
     color: colors.success,

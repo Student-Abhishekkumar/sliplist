@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
   },
   stateWrap: {
     width: '100%',
-    maxWidth: 680,
+    maxWidth: 760,
     alignSelf: 'center',
     paddingHorizontal: spacing.lg,
     gap: spacing.md,

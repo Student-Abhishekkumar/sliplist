@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { t, tCount, type TranslationKey } from '../i18n';
-import { colors, notebook, radius, spacing, textStyles } from '../theme';
+import { colors, radius, spacing, textStyles } from '../theme';
 import type {
   ParsedPasteList,
   UnassignedEntry,
@@ -139,8 +139,8 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: radius.pill,
-    backgroundColor: notebook.highlight,
-    borderWidth: 1.5,
+    backgroundColor: colors.accentMuted,
+    borderWidth: 1,
     borderColor: colors.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
@@ -167,8 +167,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
-    borderLeftWidth: 2,
-    borderLeftColor: notebook.marginRule,
     paddingHorizontal: spacing.sm,
   },
   itemRow: {
@@ -215,9 +213,9 @@ const styles = StyleSheet.create({
     maxWidth: '42%',
     textAlign: 'right',
     color: colors.textPrimary,
-    backgroundColor: notebook.highlight,
+    backgroundColor: colors.surfaceHigh,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderSubtle,
     borderRadius: radius.pill,
     overflow: 'hidden',
     paddingHorizontal: spacing.xs + 2,

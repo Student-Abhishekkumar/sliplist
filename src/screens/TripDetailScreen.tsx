@@ -624,7 +624,7 @@ const styles = StyleSheet.create({
   },
   stateWrap: {
     width: '100%',
-    maxWidth: 680,
+    maxWidth: 760,
     gap: spacing.md,
   },
   scrollContent: {

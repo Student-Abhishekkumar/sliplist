@@ -4,49 +4,48 @@ import { Platform, StyleSheet } from 'react-native';
 export { receiptColors } from './receipt';
 
 /**
- * Anime-pop palette: sakura cream paper, bright white panels with deep indigo
- * "cel" outlines, deep-pink action ink, violet structure and lemon highlights.
- * Pink is reserved for primary actions, selection and focus; violet/indigo
- * carries rules, panels and secondary controls. All text pairs below meet
- * WCAG AA (4.5:1) on their surfaces.
+ * SlipList palette: warm cream paper, clean white cards with soft hairline
+ * borders, berry action ink and violet structure accents. Pink is reserved for
+ * primary actions, selection and focus; violet carries secondary controls and
+ * metadata. All text pairs below meet WCAG AA (4.5:1) on their surfaces.
  */
 export const colors = {
-  background: '#FFF3F8',
+  background: '#FBF8F5',
   backgroundElevated: '#FFFFFF',
   surface: '#FFFFFF',
-  surfaceHigh: '#F2ECFF',
-  surfacePressed: '#E4DBFF',
-  border: '#3B2A6B',
-  borderSubtle: '#DDD1F5',
-  divider: '#CBBEEC',
+  surfaceHigh: '#F6F1FA',
+  surfacePressed: '#ECE4F7',
+  border: '#E9E1F2',
+  borderSubtle: '#EFE9F6',
+  divider: '#F0EAF5',
 
   accent: '#CC1F5A',
   accentPressed: '#A81447',
-  accentMuted: 'rgba(204, 31, 90, 0.10)',
-  accentBorder: 'rgba(204, 31, 90, 0.40)',
+  accentMuted: 'rgba(204, 31, 90, 0.08)',
+  accentBorder: 'rgba(204, 31, 90, 0.28)',
   onAccent: '#FFFFFF',
 
   structure: '#5B4BD6',
-  structureMuted: 'rgba(91, 75, 214, 0.10)',
-  structureBorder: 'rgba(91, 75, 214, 0.38)',
+  structureMuted: 'rgba(91, 75, 214, 0.08)',
+  structureBorder: 'rgba(91, 75, 214, 0.28)',
 
-  textPrimary: '#241B4B',
-  textSecondary: '#51467A',
-  textMuted: '#6B5F8C',
-  textDisabled: '#A79BC4',
+  textPrimary: '#211B35',
+  textSecondary: '#564E70',
+  textMuted: '#6E6686',
+  textDisabled: '#B3ABC6',
 
   danger: '#D92D4B',
-  dangerMuted: 'rgba(217, 45, 75, 0.10)',
-  dangerBorder: 'rgba(217, 45, 75, 0.35)',
+  dangerMuted: 'rgba(217, 45, 75, 0.08)',
+  dangerBorder: 'rgba(217, 45, 75, 0.28)',
   success: '#0B7A6B',
-  successMuted: 'rgba(11, 122, 107, 0.10)',
-  successBorder: 'rgba(11, 122, 107, 0.35)',
+  successMuted: 'rgba(11, 122, 107, 0.08)',
+  successBorder: 'rgba(11, 122, 107, 0.28)',
   warning: '#9A5B00',
-  warningMuted: 'rgba(154, 91, 0, 0.12)',
-  warningBorder: 'rgba(154, 91, 0, 0.35)',
+  warningMuted: 'rgba(154, 91, 0, 0.10)',
+  warningBorder: 'rgba(154, 91, 0, 0.28)',
 
-  overlay: 'rgba(36, 27, 75, 0.62)',
-  scrim: 'rgba(36, 27, 75, 0.48)',
+  overlay: 'rgba(33, 27, 53, 0.62)',
+  scrim: 'rgba(33, 27, 53, 0.42)',
   shadow: '#2B1F5C',
   transparent: 'transparent',
 } as const;
@@ -64,25 +63,57 @@ export const states = {
   focusRingOffset: 2,
 } as const;
 
-/** Decorative anime-sketchbook accents (rules, margin, highlighter, tape). */
+/** Soft paper accents (highlight tint, rules, margin, tape). */
 export const notebook = {
-  rule: 'rgba(108, 92, 231, 0.14)',
-  marginRule: 'rgba(108, 92, 231, 0.55)',
-  highlight: '#FFE45E',
-  tape: '#FFC2DE',
+  rule: 'rgba(91, 75, 214, 0.08)',
+  marginRule: 'rgba(204, 31, 90, 0.24)',
+  highlight: '#FFE9F0',
+  tape: '#FFD6E4',
 } as const;
 
-/** Extra anime palette used for backdrop glows and sparkle decorations. */
+/** Soft backdrop glow palette (kept under the legacy `anime` export name). */
 export const anime = {
-  ink: '#241B4B',
-  pink: '#FF3D7F',
+  ink: '#211B35',
+  pink: '#E63E77',
   violet: '#5B4BD6',
-  sky: '#39C5FF',
-  lemon: '#FFE45E',
+  sky: '#5AB8F5',
+  lemon: '#FFD66B',
   blush: '#FFB7D5',
-  skyGlow: 'rgba(57, 197, 255, 0.14)',
-  blushGlow: 'rgba(255, 183, 213, 0.24)',
-  sparkle: 'rgba(255, 228, 94, 0.85)',
+  skyGlow: 'rgba(90, 184, 245, 0.12)',
+  blushGlow: 'rgba(255, 183, 213, 0.16)',
+  sparkle: 'rgba(255, 214, 107, 0.80)',
+} as const;
+
+/** Soft elevation presets (cards float gently instead of hard offset blocks). */
+export const shadows = {
+  card: {
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 2,
+  },
+  raised: {
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.14,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  dock: {
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.06,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: -6 },
+    elevation: 8,
+  },
+  sheet: {
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: -8 },
+    elevation: 12,
+  },
 } as const;
 
 export const spacing = {
@@ -96,18 +127,18 @@ export const spacing = {
 } as const;
 
 export const radius = {
-  sm: 10,
-  md: 14,
-  lg: 18,
-  xl: 22,
-  xxl: 26,
+  sm: 12,
+  md: 16,
+  lg: 20,
+  xl: 24,
+  xxl: 28,
   pill: 999,
 } as const;
 
 export const layout = {
   screenPadding: spacing.lg,
   touchTarget: 48,
-  maxContentWidth: 680,
+  maxContentWidth: 760,
 } as const;
 
 export const monoFont = Platform.select({
@@ -116,10 +147,10 @@ export const monoFont = Platform.select({
   default: 'monospace',
 });
 
-/** Bold display sans used for anime-panel headings and screen titles. */
+/** Clean bold sans used for headings and screen titles. */
 export const headingFont = Platform.select({
   ios: 'AvenirNext-Bold',
-  android: 'sans-serif-condensed',
+  android: 'sans-serif',
   default: 'sans-serif',
 });
 
@@ -131,28 +162,26 @@ export const textStyles = StyleSheet.create({
   display: {
     color: colors.textPrimary,
     fontFamily: headingFont,
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 30,
+    lineHeight: 36,
     fontWeight: '800',
-    fontStyle: 'italic',
-    letterSpacing: 0.1,
+    letterSpacing: -0.3,
   },
   title: {
     color: colors.textPrimary,
     fontFamily: headingFont,
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 24,
+    lineHeight: 30,
     fontWeight: '800',
-    fontStyle: 'italic',
-    letterSpacing: 0.1,
+    letterSpacing: -0.2,
   },
   heading: {
     color: colors.textPrimary,
     fontFamily: headingFont,
-    fontSize: 18,
-    lineHeight: 24,
-    fontWeight: '800',
-    fontStyle: 'italic',
+    fontSize: 17,
+    lineHeight: 23,
+    fontWeight: '700',
+    letterSpacing: -0.1,
   },
   body: {
     color: colors.textPrimary,
@@ -177,14 +206,14 @@ export const textStyles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     fontWeight: '600',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   label: {
-    color: colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 18,
+    color: colors.textMuted,
+    fontSize: 12,
+    lineHeight: 16,
     fontWeight: '700',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
 });

@@ -16,7 +16,7 @@ const toneStyles: Record<Tone, { backgroundColor: string; borderColor: string; c
   },
   neutral: {
     backgroundColor: colors.surfaceHigh,
-    borderColor: colors.border,
+    borderColor: colors.borderSubtle,
     color: colors.textSecondary,
   },
   danger: {
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
   base: {
     minHeight: 24,
     maxWidth: '100%',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.sm + 2,
     borderRadius: radius.pill,
     borderWidth: 1,
     alignItems: 'center',

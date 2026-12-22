@@ -21,7 +21,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import { useTripStore } from '../store/useTripStore';
-import { colors, notebook, radius, spacing } from '../theme';
+import { colors, layout, radius, shadows, spacing } from '../theme';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'History'>;
 
@@ -165,20 +165,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderLeftWidth: 4,
-    borderLeftColor: notebook.marginRule,
-    borderBottomWidth: 2,
-    borderBottomColor: colors.divider,
-    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radius.lg,
     paddingLeft: spacing.lg,
     paddingRight: spacing.xs,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.22,
-    shadowRadius: 0,
-    shadowOffset: { width: 2, height: 2 },
-    elevation: 2,
+    ...shadows.card,
   },
   searchInput: {
     flex: 1,
@@ -199,7 +191,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     width: '100%',
-    maxWidth: 680,
+    maxWidth: layout.maxContentWidth,
     alignSelf: 'center',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,

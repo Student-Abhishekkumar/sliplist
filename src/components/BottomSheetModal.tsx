@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
-import { colors, radius, spacing, textStyles } from '../theme';
+import { colors, layout, radius, shadows, spacing, textStyles } from '../theme';
 import { IconButton } from './IconButton';
 
 interface BottomSheetModalProps {
@@ -18,8 +18,8 @@ interface BottomSheetModalProps {
 }
 
 /**
- * Shared light anime-pop bottom sheet modal: scrim, grab handle, title/subtitle
- * header, close button, safe-area padding and keyboard avoidance.
+ * Shared bottom sheet modal: scrim, grab handle, title/subtitle header, close
+ * button, safe-area padding and keyboard avoidance.
  */
 export function BottomSheetModal({
   visible,
@@ -94,24 +94,23 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    alignSelf: 'center',
     backgroundColor: colors.backgroundElevated,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    borderTopWidth: 3,
-    borderColor: colors.border,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+    borderTopWidth: 1,
+    borderColor: colors.borderSubtle,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.3,
-    shadowRadius: 0,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 12,
+    ...shadows.sheet,
   },
   sheetHandle: {
-    width: 44,
-    height: 5,
+    width: 40,
+    height: 4,
     borderRadius: radius.pill,
-    backgroundColor: colors.accentBorder,
+    backgroundColor: colors.border,
     alignSelf: 'center',
     marginBottom: spacing.md,
   },

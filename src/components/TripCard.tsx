@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t, tCount } from '../i18n';
 import type { TripSummary } from '../repositories';
-import { colors, notebook, radius, spacing, states, textStyles } from '../theme';
+import { colors, radius, shadows, spacing, states, textStyles } from '../theme';
 import { formatDisplayDate, titleIncludesDate } from '../utils/date';
 import { Badge } from './Badge';
 
@@ -75,7 +75,7 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
         ) : null}
       </View>
       <View style={styles.chevron}>
-        <Ionicons name="chevron-forward" size={16} color={colors.structure} />
+        <Ionicons name="chevron-forward" size={16} color={colors.accent} />
       </View>
     </Pressable>
   );
@@ -85,19 +85,13 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderLeftWidth: 4,
-    borderLeftColor: notebook.marginRule,
-    padding: spacing.md + 2,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    padding: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.24,
-    shadowRadius: 0,
-    shadowOffset: { width: 3, height: 3 },
-    elevation: 3,
+    gap: spacing.md,
+    ...shadows.card,
   },
   pressed: {
     backgroundColor: colors.surfaceHigh,
@@ -129,11 +123,6 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     alignSelf: 'flex-start',
     maxWidth: '100%',
-    backgroundColor: notebook.highlight,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
-    overflow: 'hidden',
   },
   metaRow: {
     flexDirection: 'row',
@@ -143,7 +132,8 @@ const styles = StyleSheet.create({
     rowGap: 2,
     borderTopWidth: 1,
     borderTopColor: colors.divider,
-    paddingTop: spacing.xs + 2,
+    paddingTop: spacing.sm,
+    marginTop: 2,
   },
   metaItem: {
     flexDirection: 'row',
@@ -166,10 +156,10 @@ const styles = StyleSheet.create({
   },
   chevron: {
     flexShrink: 0,
-    width: 30,
-    height: 30,
+    width: 32,
+    height: 32,
     borderRadius: radius.pill,
-    backgroundColor: colors.structureMuted,
+    backgroundColor: colors.accentMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing, states } from '../theme';
+import { colors, radius, shadows, spacing, states } from '../theme';
 import type { IoniconName } from './IconButton';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -18,7 +18,7 @@ interface ButtonProps {
   testID?: string;
 }
 
-/** Primary action button with a 52dp height for comfortable one-handed taps. */
+/** Primary action button with a 50dp height for comfortable one-handed taps. */
 export function Button({
   label,
   onPress,
@@ -78,11 +78,11 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
+    minHeight: 50,
     minWidth: 0,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm + 2,
-    borderRadius: radius.md + 2,
+    paddingVertical: spacing.sm + 4,
+    borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -90,31 +90,25 @@ const styles = StyleSheet.create({
   },
   primary: {
     backgroundColor: colors.accent,
-    borderWidth: 2,
-    borderColor: colors.border,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.35,
-    shadowRadius: 0,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
   },
   secondary: {
-    backgroundColor: colors.surfaceHigh,
-    borderWidth: 2,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
     borderColor: colors.border,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.2,
-    shadowRadius: 0,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    ...shadows.card,
   },
   ghost: {
     backgroundColor: colors.transparent,
   },
   danger: {
     backgroundColor: colors.dangerMuted,
-    borderWidth: 2,
-    borderColor: colors.danger,
+    borderWidth: 1,
+    borderColor: colors.dangerBorder,
   },
   autoWidth: {
     alignSelf: 'flex-start',

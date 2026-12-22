@@ -45,9 +45,9 @@ const styles = StyleSheet.create({
     minHeight: 48,
     minWidth: 0,
     maxWidth: '100%',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.pill,
-    borderWidth: 2,
+    borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     flexDirection: 'row',
@@ -57,10 +57,10 @@ const styles = StyleSheet.create({
   },
   selected: {
     backgroundColor: colors.accent,
-    borderColor: colors.border,
+    borderColor: colors.accent,
   },
   pressed: {
-    backgroundColor: colors.surfacePressed,
+    backgroundColor: colors.surfaceHigh,
     transform: [{ scale: states.pressedScale }],
   },
   selectedPressed: {

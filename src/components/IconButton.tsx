@@ -71,9 +71,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   surface: {
-    backgroundColor: colors.surfaceHigh,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderSubtle,
   },
   danger: {
     backgroundColor: colors.dangerMuted,
@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
     borderColor: colors.dangerBorder,
   },
   pressed: {
-    backgroundColor: colors.surfacePressed,
+    backgroundColor: colors.surfaceHigh,
     opacity: states.pressedOpacity,
     transform: [{ scale: states.pressedScale }],
   },

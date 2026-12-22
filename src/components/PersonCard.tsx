@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t, tCount } from '../i18n';
 import type { PersonWithItems } from '../repositories';
-import { colors, notebook, radius, spacing, textStyles } from '../theme';
+import { colors, radius, spacing, textStyles } from '../theme';
 import type { Item } from '../db/models';
 import { formatQtyWithUnit } from '../utils/quantity';
 import { getInitials } from '../utils/text';
@@ -130,8 +130,8 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.pill,
-    backgroundColor: notebook.highlight,
-    borderWidth: 1.5,
+    backgroundColor: colors.accentMuted,
+    borderWidth: 1,
     borderColor: colors.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
@@ -155,12 +155,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   items: {
-    backgroundColor: colors.backgroundElevated,
+    backgroundColor: colors.background,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
-    borderLeftWidth: 2,
-    borderLeftColor: notebook.marginRule,
     paddingHorizontal: spacing.sm,
   },
   noItems: {
@@ -222,10 +220,10 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   addButton: {
-    minHeight: 48,
+    minHeight: 46,
     paddingHorizontal: spacing.sm,
     borderRadius: radius.md,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: colors.accentBorder,
     borderStyle: 'dashed',
     backgroundColor: colors.accentMuted,

@@ -15,7 +15,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import { useShoppingStore } from '../store/useShoppingStore';
-import { colors, notebook, radius, spacing, textStyles } from '../theme';
+import { colors, radius, spacing, textStyles } from '../theme';
 import { formatPaise, formatSignedPaise } from '../utils/money';
 import { formatQtyMilli } from '../utils/quantity';
 import { computeTripSplit, type SplitLine } from '../utils/split';
@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
   },
   stateWrap: {
     width: '100%',
-    maxWidth: 680,
+    maxWidth: 760,
     gap: spacing.md,
   },
   bannerWrap: {
@@ -366,17 +366,12 @@ const styles = StyleSheet.create({
     minWidth: 0,
     maxWidth: '55%',
     color: colors.accent,
-    fontSize: 24,
-    fontWeight: '700',
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: '800',
+    letterSpacing: -0.3,
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
-    backgroundColor: notebook.highlight,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: 6,
-    overflow: 'hidden',
-    borderBottomWidth: 2,
-    borderBottomColor: colors.accentBorder,
   },
   amountDiscount: {
     color: colors.success,
@@ -390,11 +385,6 @@ const styles = StyleSheet.create({
     color: colors.accent,
     fontWeight: '700',
     alignSelf: 'flex-start',
-    backgroundColor: notebook.highlight,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    overflow: 'hidden',
     marginBottom: -spacing.xs,
   },
   peopleList: {
@@ -412,8 +402,8 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.pill,
-    backgroundColor: notebook.highlight,
-    borderWidth: 1.5,
+    backgroundColor: colors.accentMuted,
+    borderWidth: 1,
     borderColor: colors.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
@@ -431,10 +421,6 @@ const styles = StyleSheet.create({
     ...textStyles.heading,
     alignSelf: 'flex-start',
     maxWidth: '100%',
-    backgroundColor: notebook.highlight,
-    paddingHorizontal: 4,
-    borderRadius: 4,
-    overflow: 'hidden',
   },
   personTotal: {
     minWidth: 0,

@@ -1,9 +1,11 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -22,12 +24,12 @@ import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import { useTripStore } from '../store/useTripStore';
-import { colors, radius, spacing, textStyles } from '../theme';
+import { colors, layout, radius, shadows, spacing, states, textStyles } from '../theme';
 import { formatDisplayDate, todayIso } from '../utils/date';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'TripList'>;
 
-/** Home tab: active slips, newest first, with a one-tap "New slip" button. */
+/** Home tab: hero overview, quick capture actions and active slips grid. */
 export function TripListScreen({ navigation }: Props) {
   useLanguage();
 
@@ -72,6 +74,7 @@ export function TripListScreen({ navigation }: Props) {
   const showInitialLoader = loading && trips.length === 0;
   const { width } = useWindowDimensions();
   const numColumns = width >= 640 ? 2 : 1;
+  const isNarrow = width < 380;
 
   const stats = useMemo(
     () => ({
@@ -79,6 +82,94 @@ export function TripListScreen({ navigation }: Props) {
       items: trips.reduce((sum, trip) => sum + trip.itemCount, 0),
     }),
     [trips],
+  );
+
+  const listHeader = (
+    <View style={styles.headerBlock}>
+      <View style={styles.hero}>
+        <View pointerEvents="none" style={styles.heroOrbLarge} />
+        <View pointerEvents="none" style={styles.heroOrbSmall} />
+        <Text style={styles.heroEyebrow}>{t('app.name')}</Text>
+        <Text style={styles.heroTitle}>{t('trips.heroTitle')}</Text>
+        <Text style={styles.heroSubtitle}>{t('app.tagline')}</Text>
+        <View style={styles.heroStats}>
+          <View style={styles.heroStat}>
+            <Text style={styles.heroStatValue}>{stats.active}</Text>
+            <Text style={styles.heroStatLabel} numberOfLines={1}>
+              {t('trips.summaryActive')}
+            </Text>
+          </View>
+          <View style={styles.heroStat}>
+            <Text style={styles.heroStatValue}>{stats.items}</Text>
+            <Text style={styles.heroStatLabel} numberOfLines={1}>
+              {t('trips.summaryItems')}
+            </Text>
+          </View>
+          <View style={styles.heroStat}>
+            <Text style={styles.heroStatValue}>{trips.length}</Text>
+            <Text style={styles.heroStatLabel} numberOfLines={1}>
+              {t('trips.summarySlips')}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={[styles.quickRow, isNarrow && styles.quickRowStack]}>
+        <Pressable
+          onPress={() => navigation.navigate('PasteList')}
+          accessibilityRole="button"
+          accessibilityLabel={t('trips.quickPaste')}
+          style={({ pressed }) => [
+            styles.quickCard,
+            isNarrow && styles.quickCardFull,
+            pressed && styles.quickCardPressed,
+          ]}
+        >
+          <View style={[styles.quickIcon, styles.quickIconPaste]}>
+            <Ionicons name="clipboard-outline" size={20} color={colors.accent} />
+          </View>
+          <View style={styles.quickText}>
+            <Text style={styles.quickTitle} numberOfLines={1}>
+              {t('trips.quickPaste')}
+            </Text>
+            <Text style={styles.quickHint} numberOfLines={2}>
+              {t('trips.quickPasteHint')}
+            </Text>
+          </View>
+        </Pressable>
+        <Pressable
+          onPress={() => navigation.navigate('ScanList')}
+          accessibilityRole="button"
+          accessibilityLabel={t('trips.quickScan')}
+          style={({ pressed }) => [
+            styles.quickCard,
+            isNarrow && styles.quickCardFull,
+            pressed && styles.quickCardPressed,
+          ]}
+        >
+          <View style={[styles.quickIcon, styles.quickIconScan]}>
+            <Ionicons name="scan-outline" size={20} color={colors.structure} />
+          </View>
+          <View style={styles.quickText}>
+            <Text style={styles.quickTitle} numberOfLines={1}>
+              {t('trips.quickScan')}
+            </Text>
+            <Text style={styles.quickHint} numberOfLines={2}>
+              {t('trips.quickScanHint')}
+            </Text>
+          </View>
+        </Pressable>
+      </View>
+
+      {trips.length > 0 ? (
+        <View style={styles.sectionRow}>
+          <Text style={styles.sectionTitle}>{t('trips.sectionTitle')}</Text>
+          <View style={styles.sectionCount}>
+            <Text style={styles.sectionCountText}>{trips.length}</Text>
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 
   return (
@@ -123,37 +214,9 @@ export function TripListScreen({ navigation }: Props) {
               />
             </View>
           )}
-          ListHeaderComponent={
-            trips.length > 0 ? (
-              <View style={styles.summaryBar}>
-                <View style={styles.summaryStat}>
-                  <Text style={styles.summaryValue}>{stats.active}</Text>
-                  <Text style={styles.summaryLabel} numberOfLines={1}>
-                    {t('trips.summaryActive')}
-                  </Text>
-                </View>
-                <View style={styles.summaryDivider} />
-                <View style={styles.summaryStat}>
-                  <Text style={styles.summaryValue}>{stats.items}</Text>
-                  <Text style={styles.summaryLabel} numberOfLines={1}>
-                    {t('trips.summaryItems')}
-                  </Text>
-                </View>
-                <View style={styles.summaryDivider} />
-                <View style={styles.summaryStat}>
-                  <Text style={styles.summaryValue}>{trips.length}</Text>
-                  <Text style={styles.summaryLabel} numberOfLines={1}>
-                    {t('trips.summarySlips')}
-                  </Text>
-                </View>
-              </View>
-            ) : undefined
-          }
+          ListHeaderComponent={listHeader}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
-          contentContainerStyle={[
-            styles.listContent,
-            trips.length === 0 && styles.listContentEmpty,
-          ]}
+          contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           onScroll={header.onScroll}
           scrollEventThrottle={16}
@@ -202,58 +265,183 @@ const styles = StyleSheet.create({
   },
   listContent: {
     width: '100%',
-    maxWidth: 680,
+    maxWidth: layout.maxContentWidth,
     alignSelf: 'center',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,
     paddingBottom: spacing.xxl,
   },
-  listContentEmpty: {
-    flexGrow: 1,
-    justifyContent: 'center',
-  },
-  summaryBar: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.structure,
-    paddingVertical: spacing.sm + 2,
-    paddingHorizontal: spacing.xs,
+  headerBlock: {
+    gap: spacing.md,
     marginBottom: spacing.md,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.18,
-    shadowRadius: 0,
-    shadowOffset: { width: 2, height: 2 },
-    elevation: 2,
   },
-  summaryStat: {
+  hero: {
+    backgroundColor: colors.accent,
+    borderRadius: radius.xl,
+    padding: spacing.xl,
+    gap: spacing.xs,
+    overflow: 'hidden',
+    shadowColor: colors.accent,
+    shadowOpacity: 0.24,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 5,
+  },
+  heroOrbLarge: {
+    position: 'absolute',
+    top: -70,
+    right: -50,
+    width: 180,
+    height: 180,
+    borderRadius: 90,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  heroOrbSmall: {
+    position: 'absolute',
+    bottom: -50,
+    left: -30,
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  heroEyebrow: {
+    color: 'rgba(255, 255, 255, 0.82)',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+  },
+  heroTitle: {
+    color: colors.onAccent,
+    fontFamily: textStyles.title.fontFamily,
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+    marginTop: 2,
+  },
+  heroSubtitle: {
+    color: 'rgba(255, 255, 255, 0.88)',
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  heroStats: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  heroStat: {
     flex: 1,
     minWidth: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.xs,
+    alignItems: 'center',
+    gap: 1,
   },
-  summaryValue: {
-    ...textStyles.heading,
-    fontSize: 20,
-    lineHeight: 24,
+  heroStatValue: {
+    color: colors.onAccent,
+    fontSize: 21,
+    lineHeight: 25,
+    fontWeight: '800',
     fontVariant: ['tabular-nums'],
   },
-  summaryLabel: {
-    ...textStyles.caption,
-    color: colors.textSecondary,
+  heroStatLabel: {
+    color: 'rgba(255, 255, 255, 0.86)',
+    fontSize: 10,
+    lineHeight: 14,
+    fontWeight: '700',
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
-  summaryDivider: {
-    width: 1,
-    backgroundColor: colors.divider,
-    marginVertical: spacing.xs,
+  quickRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  quickRowStack: {
+    flexDirection: 'column',
+  },
+  quickCard: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    padding: spacing.md,
+    ...shadows.card,
+  },
+  quickCardFull: {
+    flex: 0,
+    width: '100%',
+  },
+  quickCardPressed: {
+    backgroundColor: colors.surfaceHigh,
+    opacity: states.pressedOpacity,
+    transform: [{ scale: states.pressedScale }],
+  },
+  quickIcon: {
+    flexShrink: 0,
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickIconPaste: {
+    backgroundColor: colors.accentMuted,
+  },
+  quickIconScan: {
+    backgroundColor: colors.structureMuted,
+  },
+  quickText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  quickTitle: {
+    color: colors.textPrimary,
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: '700',
+  },
+  quickHint: {
+    color: colors.textMuted,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '500',
+  },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.sm,
+  },
+  sectionTitle: {
+    ...textStyles.heading,
+    fontSize: 18,
+    lineHeight: 24,
+  },
+  sectionCount: {
+    minWidth: 28,
+    height: 24,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionCountText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   gridRow: {
     gap: spacing.md,

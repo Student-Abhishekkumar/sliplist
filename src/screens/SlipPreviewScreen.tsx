@@ -22,7 +22,7 @@ import type { TripsStackParamList } from '../navigation/types';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useShoppingStore } from '../store/useShoppingStore';
 import { useSlipStore } from '../store/useSlipStore';
-import { colors, spacing, textStyles } from '../theme';
+import { colors, radius, spacing, textStyles } from '../theme';
 import { logWarning } from '../utils/errors';
 import {
   buildPersonSlip,
@@ -659,7 +659,7 @@ const styles = StyleSheet.create({
   },
   stateWrap: {
     width: '100%',
-    maxWidth: 680,
+    maxWidth: 760,
     gap: spacing.md,
   },
   bannerWrap: {
@@ -690,15 +690,15 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 380,
     alignSelf: 'center',
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radius.lg,
     overflow: 'hidden',
     shadowColor: colors.shadow,
-    shadowOpacity: 0.28,
-    shadowRadius: 0,
-    shadowOffset: { width: 4, height: 4 },
-    elevation: 5,
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
   },
   hint: {
     ...textStyles.caption,

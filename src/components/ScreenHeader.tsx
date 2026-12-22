@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
-import { colors, notebook, spacing, textStyles } from '../theme';
+import { colors, spacing, textStyles } from '../theme';
 
 interface ScreenHeaderProps {
   title: string;
@@ -13,7 +13,7 @@ interface ScreenHeaderProps {
 
 /**
  * In-screen header (native stack headers are hidden so every screen shares the
- * same anime-pop look and large back target).
+ * same clean look and large back target).
  */
 export function ScreenHeader({ title, subtitle, onBack, right }: ScreenHeaderProps) {
   return (
@@ -26,15 +26,13 @@ export function ScreenHeader({ title, subtitle, onBack, right }: ScreenHeaderPro
           hitSlop={4}
           style={({ pressed }) => [styles.backButton, pressed && styles.backButtonPressed]}
         >
-          <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
+          <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
         </Pressable>
       ) : null}
       <View style={styles.textWrap}>
-        <View style={styles.titleRow}>
-          <Text style={styles.titleHighlight} numberOfLines={2} accessibilityRole="header">
-            {title}
-          </Text>
-        </View>
+        <Text style={styles.title} numberOfLines={2} accessibilityRole="header">
+          {title}
+        </Text>
         {subtitle ? (
           <Text style={styles.subtitle} numberOfLines={2}>
             {subtitle}
@@ -48,9 +46,9 @@ export function ScreenHeader({ title, subtitle, onBack, right }: ScreenHeaderPro
 
 const styles = StyleSheet.create({
   container: {
-    minHeight: 56,
+    minHeight: 60,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xs,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
@@ -61,30 +59,16 @@ const styles = StyleSheet.create({
     minWidth: 0,
     justifyContent: 'center',
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minWidth: 0,
-  },
-  titleHighlight: {
+  title: {
     ...textStyles.title,
     flexShrink: 1,
     maxWidth: '100%',
-    fontSize: 24,
-    lineHeight: 30,
-    backgroundColor: notebook.highlight,
-    borderWidth: 2,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 1,
-    borderRadius: 8,
-    overflow: 'hidden',
   },
   subtitle: {
     ...textStyles.secondary,
     fontSize: 13,
     lineHeight: 18,
-    marginTop: 3,
+    marginTop: 2,
   },
   right: {
     flexShrink: 0,
@@ -93,12 +77,14 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   backButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 2,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
   },
   backButtonPressed: {
     backgroundColor: colors.surfaceHigh,

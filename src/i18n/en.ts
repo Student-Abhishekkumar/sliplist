@@ -31,6 +31,12 @@ export const en = {
 
   'trips.title': 'Market slips',
   'trips.subtitle': 'Write it. Shop it. Price it. Print it.',
+  'trips.heroTitle': 'Ready for the next market run?',
+  'trips.quickPaste': 'Paste a list',
+  'trips.quickPasteHint': 'From chats & notes',
+  'trips.quickScan': 'Scan a list',
+  'trips.quickScanHint': 'Photo to items',
+  'trips.sectionTitle': 'Your slips',
   'trips.defaultTitle': 'Market slip',
   'trips.newTrip': 'New slip',
   'trips.history': 'Past slips',

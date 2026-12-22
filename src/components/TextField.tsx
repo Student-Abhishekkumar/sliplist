@@ -19,7 +19,7 @@ interface TextFieldProps extends TextInputProps {
   inputStyle?: StyleProp<TextStyle>;
 }
 
-/** High-contrast light input with a cel-outline border and focus ring. */
+/** High-contrast light input with a soft border and berry focus ring. */
 export function TextField({
   label,
   error,
@@ -80,19 +80,17 @@ export function TextField({
 const styles = StyleSheet.create({
   label: {
     color: colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.3,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.6,
     marginBottom: spacing.sm,
     textTransform: 'uppercase',
   },
   input: {
     minHeight: 52,
     backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderBottomWidth: 2,
+    borderWidth: 1.5,
     borderColor: colors.border,
-    borderBottomColor: colors.accentBorder,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
@@ -106,8 +104,7 @@ const styles = StyleSheet.create({
   },
   inputFocused: {
     borderColor: colors.accent,
-    borderBottomColor: colors.accent,
-    backgroundColor: colors.backgroundElevated,
+    backgroundColor: colors.surface,
     outlineWidth: states.focusRingWidth,
     outlineColor: states.focusRingColor,
     outlineStyle: 'solid',
@@ -115,7 +112,6 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: colors.danger,
-    borderBottomColor: colors.danger,
   },
   disabled: {
     opacity: states.disabledOpacity,

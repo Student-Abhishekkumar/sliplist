@@ -15,7 +15,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useSlipStore } from '../store/useSlipStore';
-import { colors, monoFont, notebook, radius, spacing, textStyles } from '../theme';
+import { colors, monoFont, radius, spacing, textStyles } from '../theme';
 import { logWarning } from '../utils/errors';
 import {
   formatSlipNo,
@@ -535,7 +535,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.md,
-    backgroundColor: notebook.highlight,
+    backgroundColor: colors.accentMuted,
     borderWidth: 1,
     borderColor: colors.accentBorder,
     alignItems: 'center',
@@ -585,11 +585,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.divider,
   },
   nextSlipBox: {
-    backgroundColor: notebook.highlight,
+    backgroundColor: colors.surfaceHigh,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderBottomWidth: 2.5,
-    borderBottomColor: colors.accentBorder,
+    borderColor: colors.borderSubtle,
     borderRadius: radius.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
@@ -603,7 +601,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   updateBox: {
-    backgroundColor: notebook.highlight,
+    backgroundColor: colors.accentMuted,
     borderWidth: 1,
     borderColor: colors.accentBorder,
     borderRadius: radius.md,
