@@ -306,6 +306,30 @@ describe('parsePastedList — quantities, units, and item splitting', () => {
     const result = parsePastedList('Rahul: 6 eggs', { defaultUnit: 'piece' });
     expect(itemsOf(result, 'Rahul')[0]).toMatchObject({ qtyMilli: 6000, unit: 'piece' });
   });
+
+  it('parses "Aster 2 piece" (name before quantity) as quantity 2 piece', () => {
+    // Regression: the quick-add box used to ignore typed quantities entirely,
+    // so "Aster 2 piece" always landed as 1 piece.
+    for (const line of [
+      'Aster 2 piece',
+      'Aster 2 pieces',
+      'Aster - 2 piece',
+      'Aster 2',
+      '2 piece Aster',
+      'Aster (2 piece)',
+      'Aster x2',
+      'Aster two piece',
+    ]) {
+      const result = parsePastedList(line);
+      expect(result.unassigned).toEqual([]);
+      expect(itemsOf(result, 'Me')[0]).toMatchObject({
+        name: 'Aster',
+        qtyMilli: 2000,
+        unit: 'piece',
+        confidence: 'high',
+      });
+    }
+  });
 });
 
 describe('parsePastedList — product lines and long names', () => {

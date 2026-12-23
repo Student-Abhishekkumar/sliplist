@@ -325,6 +325,63 @@ function validateQty(qtyMilli: number): number {
   return qtyMilli;
 }
 
+/**
+ * Scale a group's per-row quantities proportionally so they sum exactly to
+ * [newTotalMilli] (largest-remainder allocation in integer thousandths).
+ * Every row keeps at least 1 milli when the new total allows it; if the new
+ * total is smaller than the row count, the first row keeps the whole total
+ * and the rest scale to 0 (callers delete zeroed rows). Pure and exported
+ * for unit tests.
+ */
+export function scaleGroupQuantities(
+  currentQtys: readonly number[],
+  newTotalMilli: number,
+): number[] {
+  const count = currentQtys.length;
+  if (count === 0) return [];
+  const total = currentQtys.reduce((sum, qty) => sum + BigInt(Math.trunc(qty)), 0n);
+  const target = BigInt(Math.trunc(newTotalMilli));
+  if (total <= 0n || target <= 0n) return currentQtys.map(() => 0);
+
+  if (target < BigInt(count)) {
+    return currentQtys.map((_, index) => (index === 0 ? Number(target) : 0));
+  }
+
+  const floors: bigint[] = [];
+  const remainders: Array<{ index: number; remainder: bigint }> = [];
+  let allocated = 0n;
+  currentQtys.forEach((qty, index) => {
+    const numerator = BigInt(Math.trunc(qty)) * target;
+    const base = numerator / total;
+    floors.push(base);
+    remainders.push({ index, remainder: numerator % total });
+    allocated += base;
+  });
+  remainders.sort((a, b) =>
+    a.remainder === b.remainder ? a.index - b.index : a.remainder > b.remainder ? -1 : 1,
+  );
+  let leftover = target - allocated;
+  for (const { index } of remainders) {
+    if (leftover <= 0n) break;
+    floors[index] = (floors[index] ?? 0n) + 1n;
+    leftover -= 1n;
+  }
+
+  const scaled = floors.map((value) => Number(value));
+  // A very small share can floor to 0; move 1 milli from the largest row.
+  for (let index = 0; index < scaled.length; index += 1) {
+    if ((scaled[index] ?? 0) > 0) continue;
+    let largest = 0;
+    for (let cursor = 1; cursor < scaled.length; cursor += 1) {
+      if ((scaled[cursor] ?? 0) > (scaled[largest] ?? 0)) largest = cursor;
+    }
+    if ((scaled[largest] ?? 0) <= 1) break;
+    scaled[largest] = (scaled[largest] ?? 0) - 1;
+    scaled[index] = 1;
+  }
+  return scaled;
+}
+
 function cleanNote(note: string | null | undefined): string | null {
   if (note === null || note === undefined) return null;
   const trimmed = note.trim();
@@ -1199,6 +1256,43 @@ export class SqliteTripRepository implements TripRepository {
       new Date().toISOString(),
       groupId,
     );
+  }
+
+  async updateGroupQuantity(groupId: string, qtyMilli: number): Promise<void> {
+    const nextTotal = validateQty(qtyMilli);
+    const db = await getDatabase();
+    await db.withExclusiveTransactionAsync(async (txn) => {
+      const group = await txn.getFirstAsync<{ id: string }>(
+        'SELECT id FROM purchase_groups WHERE id = ?',
+        groupId,
+      );
+      if (!group) throw new Error('That item could not be found.');
+      const rows = await txn.getAllAsync<ItemRow>(
+        `SELECT * FROM items WHERE group_id = ?
+         ORDER BY sort_order ASC, created_at ASC`,
+        groupId,
+      );
+      if (rows.length === 0) throw new Error('That item could not be found.');
+
+      const scaled = scaleGroupQuantities(
+        rows.map((row) => row.qty_milli),
+        nextTotal,
+      );
+      for (let index = 0; index < rows.length; index += 1) {
+        const row = rows[index] as ItemRow;
+        const nextQty = scaled[index] ?? 0;
+        if (nextQty <= 0) {
+          await txn.runAsync('DELETE FROM items WHERE id = ?', row.id);
+        } else if (nextQty !== row.qty_milli) {
+          await txn.runAsync('UPDATE items SET qty_milli = ? WHERE id = ?', nextQty, row.id);
+        }
+      }
+      await txn.runAsync(
+        'UPDATE purchase_groups SET updated_at = ? WHERE id = ?',
+        new Date().toISOString(),
+        groupId,
+      );
+    });
   }
 
   async setGroupBought(groupId: string, bought: boolean): Promise<void> {

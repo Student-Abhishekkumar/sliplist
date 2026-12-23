@@ -305,7 +305,8 @@ export const en = {
   'shopping.emptyMessage': 'Type an item in the box above. Tick it when you pick it up and put the price beside it.',
   'shopping.emptyAction': 'Back to slip',
   'shopping.addPlaceholder': 'Add item (e.g. Sugar, Milk)',
-  'shopping.addHint': 'Adds 1 piece — tap the item name to change quantity or unit.',
+  'shopping.addHint':
+    'Type naturally: "Aster 2 piece" adds 2 piece, "2 kg rice" adds 2 kg rice. Tap the quantity under any item to change it.',
   'shopping.addLabel': 'Add item name',
   'shopping.addButton': 'Add',
   'shopping.addRequired': 'Type an item name first.',
@@ -321,6 +322,10 @@ export const en = {
   'shopping.priceInputLabel': 'Price for {name}',
   'shopping.priceMore': 'Price options for {name}',
   'shopping.editItemLabel': 'Edit {name}',
+  'shopping.editQtyLabel': 'Edit quantity of {name}',
+  'shopping.qtySharedHint':
+    'Total across everyone sharing this item — each share scales proportionally.',
+  'shopping.qtyUpdated': 'Quantity updated for "{name}".',
   'shopping.deleteAction': 'Delete',
   'shopping.deleteItem': 'Delete {name}',
   'shopping.deleteItemTitle': 'Delete this item?',

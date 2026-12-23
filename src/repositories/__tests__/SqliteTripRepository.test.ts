@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { MIGRATIONS } from '../../db/migrations';
-import { SqliteTripRepository } from '../SqliteTripRepository';
+import { scaleGroupQuantities, SqliteTripRepository } from '../SqliteTripRepository';
 
 /**
  * Minimal async adapter around Node's built-in SQLite that mirrors the subset
@@ -331,6 +331,59 @@ describe('SqliteTripRepository — shopping mode and extras', () => {
     await expect(repo.updateGroupPrice(sugar.id, 100_000_000)).rejects.toThrow('Enter a valid price.');
     await expect(repo.updateGroupPrice('missing', 100)).rejects.toThrow('That item could not be found.');
     await expect(repo.setGroupBought('missing', true)).rejects.toThrow('That item could not be found.');
+  });
+
+  it('updates a group total quantity, scaling shared rows proportionally', async () => {
+    const { trip, rahul, sugar } = await seedThreeWithSugar();
+
+    // Sugar is shared 2 kg / 3 kg / 1 kg (total 6 kg). Halving the total to
+    // 3 kg halves every share and keeps the exact sum.
+    await repo.updateGroupQuantity(sugar.id, 3000);
+    let data = await repo.getShoppingData(trip.id);
+    expect(data?.items[0]?.totalQtyMilli).toBe(3000);
+    expect(data?.items[0]?.participants.map((p) => [p.personName, p.qtyMilli])).toEqual([
+      ['Rahul', 1000],
+      ['Priya', 1500],
+      ['Anu', 500],
+    ]);
+
+    // Doubling back up restores the exact original shares.
+    await repo.updateGroupQuantity(sugar.id, 12000);
+    data = await repo.getShoppingData(trip.id);
+    expect(data?.items[0]?.participants.map((p) => p.qtyMilli)).toEqual([4000, 6000, 2000]);
+
+    // A single-person line takes the new total directly.
+    await repo.addItem(rahul.id, { name: 'Aster', qtyMilli: 1000, unit: 'piece' });
+    const aster = (await repo.getShoppingData(trip.id))?.items.find((item) => item.name === 'Aster');
+    if (!aster) throw new Error('Expected an Aster line');
+    await repo.updateGroupQuantity(aster.id, 2000);
+    data = await repo.getShoppingData(trip.id);
+    expect(data?.items.find((item) => item.name === 'Aster')).toMatchObject({
+      totalQtyMilli: 2000,
+      unit: 'piece',
+    });
+
+    await expect(repo.updateGroupQuantity(sugar.id, 0)).rejects.toThrow(
+      'Quantity must be greater than zero.',
+    );
+    await expect(repo.updateGroupQuantity(sugar.id, 1.5)).rejects.toThrow(
+      'Quantity must be greater than zero.',
+    );
+    await expect(repo.updateGroupQuantity('missing', 1000)).rejects.toThrow(
+      'That item could not be found.',
+    );
+  });
+
+  it('scales group quantities exactly, with a 1-milli floor per row', () => {
+    expect(scaleGroupQuantities([1000], 5000)).toEqual([5000]);
+    expect(scaleGroupQuantities([2000, 3000, 1000], 3000)).toEqual([1000, 1500, 500]);
+    // Odd split: largest remainder keeps the sum exact.
+    const odd = scaleGroupQuantities([1000, 1000, 1000], 1000);
+    expect(odd).toEqual([334, 333, 333]);
+    expect(odd.reduce((sum, qty) => sum + qty, 0)).toBe(1000);
+    // A tiny share never rounds down to zero while the total allows 1 each.
+    expect(scaleGroupQuantities([9999, 1], 2)).toEqual([1, 1]);
+    expect(scaleGroupQuantities([], 1000)).toEqual([]);
   });
 
   it('deletes a whole shopping group and leaves other lines untouched', async () => {

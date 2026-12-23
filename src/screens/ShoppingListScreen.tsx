@@ -21,6 +21,7 @@ import { CollapsibleHeader, useCollapsibleHeader } from '../components/Collapsib
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { IconButton, type IoniconName } from '../components/IconButton';
+import { NumericKeypadModal } from '../components/NumericKeypadModal';
 import { ParticipantsModal, type ParticipantCandidate } from '../components/ParticipantsModal';
 import { PriceEntryModal } from '../components/PriceEntryModal';
 import { ContentContainer, Screen } from '../components/Screen';
@@ -38,7 +39,7 @@ import { formatDisplayDate, titleIncludesDate } from '../utils/date';
 import { logWarning } from '../utils/errors';
 import { formatPaise, paiseToInput, parseRupeesToPaise } from '../utils/money';
 import { parsePastedList, type ParsedPasteList } from '../utils/pasteParser';
-import { formatQtyWithUnit } from '../utils/quantity';
+import { formatQtyMilli, formatQtyWithUnit, parseQtyToMilli } from '../utils/quantity';
 import { cleanName } from '../utils/text';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'ShoppingList'>;
@@ -400,6 +401,7 @@ interface ShoppingItemCardProps {
   onPriceCommit: (pricePaise: number) => Promise<boolean>;
   onOpenPriceKeypad: () => void;
   onEditItem?: () => void;
+  onEditQty?: () => void;
   onDelete: () => void;
   onPressParticipants: () => void;
 }
@@ -413,6 +415,7 @@ function ShoppingItemCard({
   onPriceCommit,
   onOpenPriceKeypad,
   onEditItem,
+  onEditQty,
   onDelete,
   onPressParticipants,
 }: ShoppingItemCardProps) {
@@ -465,7 +468,22 @@ function ShoppingItemCard({
               <Badge label={tCount('shopping.sharedCount', item.participants.length)} tone="accent" />
             ) : null}
           </View>
-          <Text style={styles.itemQty}>{formatQtyWithUnit(item.totalQtyMilli, item.unit)}</Text>
+          {onEditQty ? (
+            <Pressable
+              onPress={onEditQty}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityLabel={t('shopping.editQtyLabel', { name: item.name })}
+              accessibilityState={{ disabled }}
+              hitSlop={4}
+              style={({ pressed }) => [styles.qtyPress, pressed && !disabled && styles.qtyPressed]}
+            >
+              <Text style={styles.itemQty}>{formatQtyWithUnit(item.totalQtyMilli, item.unit)}</Text>
+              <Ionicons name="pencil-outline" size={13} color={colors.structure} />
+            </Pressable>
+          ) : (
+            <Text style={styles.itemQty}>{formatQtyWithUnit(item.totalQtyMilli, item.unit)}</Text>
+          )}
         </View>
 
         <PriceField
@@ -538,6 +556,7 @@ export function ShoppingListScreen({ navigation, route }: Props) {
   const error = useShoppingStore((state) => state.error);
   const loadShopping = useShoppingStore((state) => state.loadShopping);
   const updatePrice = useShoppingStore((state) => state.updatePrice);
+  const updateGroupQuantity = useShoppingStore((state) => state.updateGroupQuantity);
   const toggleBought = useShoppingStore((state) => state.toggleBought);
   const deleteGroup = useShoppingStore((state) => state.deleteGroup);
   const setParticipants = useShoppingStore((state) => state.setParticipants);
@@ -548,6 +567,7 @@ export function ShoppingListScreen({ navigation, route }: Props) {
   const loadCatalogNames = useTripStore((state) => state.loadCatalogNames);
 
   const [priceItemId, setPriceItemId] = useState<string | null>(null);
+  const [qtyItemId, setQtyItemId] = useState<string | null>(null);
   const [participantsItemId, setParticipantsItemId] = useState<string | null>(null);
   const [newItemName, setNewItemName] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
@@ -577,6 +597,7 @@ export function ShoppingListScreen({ navigation, route }: Props) {
   );
 
   const closePriceModal = useCallback(() => setPriceItemId(null), []);
+  const closeQtyModal = useCallback(() => setQtyItemId(null), []);
   const closeParticipantsModal = useCallback(() => setParticipantsItemId(null), []);
 
   const showActionNotice = useCallback((notice: ActionNotice) => {
@@ -594,6 +615,7 @@ export function ShoppingListScreen({ navigation, route }: Props) {
   const knownPeople = useMemo(() => people.map((person) => person.name), [people]);
 
   const priceItem = priceItemId ? (items.find((item) => item.id === priceItemId) ?? null) : null;
+  const qtyItem = qtyItemId ? (items.find((item) => item.id === qtyItemId) ?? null) : null;
   const participantsItem = participantsItemId
     ? (items.find((item) => item.id === participantsItemId) ?? null)
     : null;
@@ -606,6 +628,22 @@ export function ShoppingListScreen({ navigation, route }: Props) {
     await updatePrice(tripId, itemId, pricePaise);
     // Close either way so any error is visible in the banner behind the sheet.
     setPriceItemId(null);
+  };
+
+  const handleQtySubmit = async (value: string) => {
+    const item = qtyItem;
+    setQtyItemId(null);
+    if (!item) return;
+    const milli = parseQtyToMilli(value);
+    if (milli === null) return;
+    // milli === 0 reaches the repository, whose error banner says why not.
+    const ok = await updateGroupQuantity(tripId, item.id, milli);
+    if (ok) {
+      showActionNotice({
+        tone: 'success',
+        message: t('shopping.qtyUpdated', { name: item.name }),
+      });
+    }
   };
 
   const handleParticipantsSave = async (personIds: string[]) => {
@@ -647,12 +685,24 @@ export function ShoppingListScreen({ navigation, route }: Props) {
     if (adding) return;
     setAdding(true);
     setAddError(null);
-    const ok = await addQuickItem(
-      tripId,
-      people[0]?.id ?? null,
-      { name: cleaned, qtyMilli: 1000, unit: 'piece', note: null },
-      t('paste.me'),
-    );
+    // Parse natural text with the same parser as paste/voice/scan, so
+    // "Aster 2 piece" adds Aster × 2 piece and "2 kg rice" adds 2 kg rice —
+    // instead of always adding the literal text as 1 piece.
+    const parsed = parsePastedList(cleaned, {
+      catalog: catalogNames,
+      knownPeople,
+      defaultPersonName: people[0]?.name ?? t('paste.me'),
+    });
+    const draftPeople = parsedToDraftPeople(parsed);
+    const canUseParsed = parsed.unassigned.length === 0 && countDraftItems(draftPeople) > 0;
+    const ok = canUseParsed
+      ? await addPeopleToTrip(tripId, draftPeople)
+      : await addQuickItem(
+          tripId,
+          people[0]?.id ?? null,
+          { name: cleaned, qtyMilli: 1000, unit: 'piece', note: null },
+          t('paste.me'),
+        );
     setAdding(false);
     if (ok) {
       setNewItemName('');
@@ -981,6 +1031,7 @@ export function ShoppingListScreen({ navigation, route }: Props) {
               onToggle={() => void toggleBought(tripId, item.id, !item.bought)}
               onPriceCommit={(pricePaise) => updatePrice(tripId, item.id, pricePaise)}
               onOpenPriceKeypad={() => setPriceItemId(item.id)}
+              onEditQty={() => setQtyItemId(item.id)}
               onEditItem={
                 singleItem
                   ? () =>
@@ -1053,6 +1104,22 @@ export function ShoppingListScreen({ navigation, route }: Props) {
         onSubmit={(pricePaise) => {
           if (priceItem) void handlePriceSubmit(priceItem.id, pricePaise);
         }}
+      />
+
+      <NumericKeypadModal
+        visible={Boolean(qtyItem)}
+        title={t('itemForm.qtyTitle')}
+        hint={t('itemForm.qtyHint')}
+        initialValue={qtyItem ? formatQtyMilli(qtyItem.totalQtyMilli) : ''}
+        suffix={qtyItem?.unit}
+        allowDecimal
+        maxDecimals={3}
+        previewText={
+          qtyItem && qtyItem.participants.length > 1 ? t('shopping.qtySharedHint') : null
+        }
+        loading={saving}
+        onCancel={closeQtyModal}
+        onSubmit={(value) => void handleQtySubmit(value)}
       />
 
       <ParticipantsModal
@@ -1305,6 +1372,16 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 13,
     lineHeight: 18,
+  },
+  qtyPress: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    alignSelf: 'flex-start',
+    paddingVertical: 2,
+  },
+  qtyPressed: {
+    opacity: states.pressedOpacity,
   },
   priceBox: {
     flexShrink: 0,

@@ -21,6 +21,7 @@ export interface ShoppingStoreState {
   loadShopping: (tripId: string) => Promise<void>;
 
   updatePrice: (tripId: string, groupId: string, pricePaise: number) => Promise<boolean>;
+  updateGroupQuantity: (tripId: string, groupId: string, qtyMilli: number) => Promise<boolean>;
   toggleBought: (tripId: string, groupId: string, bought: boolean) => Promise<boolean>;
   deleteGroup: (tripId: string, groupId: string) => Promise<boolean>;
   setParticipants: (tripId: string, groupId: string, personIds: string[]) => Promise<boolean>;
@@ -120,6 +121,13 @@ export const useShoppingStore = create<ShoppingStoreState>()((set) => {
         tripId,
         () => tripRepository.updateGroupPrice(groupId, pricePaise),
         'Could not save the price.',
+      ),
+
+    updateGroupQuantity: (tripId, groupId, qtyMilli) =>
+      mutate(
+        tripId,
+        () => tripRepository.updateGroupQuantity(groupId, qtyMilli),
+        'Could not save the quantity.',
       ),
 
     toggleBought: (tripId, groupId, bought) =>

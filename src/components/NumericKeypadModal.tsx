@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
 import { colors, radius, spacing } from '../theme';
@@ -95,9 +95,17 @@ export function NumericKeypadModal({
   const isControlled = value !== undefined;
   const [internalValue, setInternalValue] = useState(initialValue);
   const currentValue = isControlled ? value : internalValue;
+  // Uncontrolled edit fields open pre-filled (e.g. quantity "1"): the first
+  // digit typed replaces the old value instead of appending ("1" + "2" would
+  // otherwise become "12"), so changing 1 -> 2 is a single tap. Backspace,
+  // clear and "." count as touching the value, after which digits append.
+  const untouchedRef = useRef(true);
 
   useEffect(() => {
-    if (visible && !isControlled) setInternalValue(initialValue);
+    if (visible && !isControlled) {
+      setInternalValue(initialValue);
+      untouchedRef.current = true;
+    }
   }, [visible, initialValue, isControlled]);
 
   const setValue = (updater: (previous: string) => string) => {
@@ -108,6 +116,12 @@ export function NumericKeypadModal({
   };
 
   const appendDigit = (digit: string) => {
+    if (!isControlled && untouchedRef.current && currentValue !== '') {
+      untouchedRef.current = false;
+      setInternalValue(digit);
+      return;
+    }
+    untouchedRef.current = false;
     setValue((previous) => {
       if (previous.includes('.')) {
         const [, fraction = ''] = previous.split('.');
@@ -122,6 +136,7 @@ export function NumericKeypadModal({
 
   const appendDecimal = () => {
     if (!allowDecimal) return;
+    untouchedRef.current = false;
     setValue((previous) => {
       if (previous.includes('.')) return previous;
       return previous === '' ? '0.' : `${previous}.`;
@@ -129,11 +144,13 @@ export function NumericKeypadModal({
   };
 
   const backspace = () => {
+    untouchedRef.current = false;
     setValue((previous) => previous.slice(0, -1));
   };
 
   const clear = () => {
     if (currentValue === '') return;
+    untouchedRef.current = false;
     if (isControlled) onChangeValue?.('');
     else setInternalValue('');
   };
