@@ -1,6 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { Animated, PanResponder, StyleSheet, View } from 'react-native';
+import { colors, radius } from '../theme';
 
 interface SwipeRowProps {
   children: ReactNode;
@@ -8,8 +8,6 @@ interface SwipeRowProps {
   onSwipeRight?: () => void;
   /** Fired when the row is swiped far enough to the left (e.g. delete). */
   onSwipeLeft?: () => void;
-  rightIcon?: keyof typeof Ionicons.glyphMap;
-  leftIcon?: keyof typeof Ionicons.glyphMap;
   disabled?: boolean;
 }
 
@@ -19,30 +17,25 @@ const RIGHT_TRIGGER = 64;
 const LEFT_TRIGGER = -84;
 /** Horizontal distance before a touch sequence counts as a swipe, not a tap/scroll. */
 const CLAIM_DISTANCE = 14;
-/** Action circle diameter at rest scale. */
-const CIRCLE_SIZE = 72;
 /** Drag distance after which the card starts resisting (never flies off). */
 const RESIST_AT = 110;
 
 /**
- * Samsung-call style swipe row: dragging sideways lifts the card (slight
- * tilt + scale, like grabbing the call handle) while a round action
- * circle grows from the edge with the drag — small at first, full-size
- * past the trigger, icon scaling with it. Release past the trigger fires
- * the action; otherwise the card springs back to center.
+ * Clean background-reveal swipe row: no icons, no labels, no strips.
+ * A full-size background layer sits directly below the card with the same
+ * corner radius; sliding the card sideways simply uncovers it — green on
+ * the left (right-swipe action, e.g. done/complete), red on the right
+ * (left-swipe action, e.g. delete). Release past the trigger fires the
+ * action, otherwise the card springs back to center.
  *
- * Right = primary action (done/complete, green ✓), left = delete (red
- * trash). Built on the built-in PanResponder (no extra native modules):
- * a gesture only claims the row once it is clearly horizontal, so
- * vertical list scrolling and taps on controls inside the card keep
- * working.
+ * Built on the built-in PanResponder (no extra native modules): a
+ * gesture only claims the row once it is clearly horizontal, so vertical
+ * list scrolling and taps on controls inside the card keep working.
  */
 export function SwipeRow({
   children,
   onSwipeRight,
   onSwipeLeft,
-  rightIcon = 'checkmark',
-  leftIcon = 'trash-outline',
   disabled = false,
 }: SwipeRowProps) {
   const translateX = useRef(new Animated.Value(0)).current;
@@ -56,8 +49,8 @@ export function SwipeRow({
   const springBack = () => {
     Animated.spring(translateX, {
       toValue: 0,
-      damping: 20,
-      stiffness: 300,
+      damping: 22,
+      stiffness: 320,
       useNativeDriver: true,
     }).start();
   };
@@ -107,72 +100,19 @@ export function SwipeRow({
     [translateX],
   );
 
-  // Growing call-style circles: fade + scale in with the drag, overshoot
-  // past the trigger so a full drag feels "locked in".
-  const rightCircleOpacity = translateX.interpolate({
-    inputRange: [0, 18, RIGHT_TRIGGER],
-    outputRange: [0, 0.65, 1],
-    extrapolate: 'clamp',
-  });
-  const rightCircleScale = translateX.interpolate({
-    inputRange: [0, RIGHT_TRIGGER, RESIST_AT + 40],
-    outputRange: [0.45, 0.95, 1.18],
-    extrapolate: 'clamp',
-  });
-  const leftCircleOpacity = translateX.interpolate({
-    inputRange: [0, -24, LEFT_TRIGGER],
-    outputRange: [0, 0.65, 1],
-    extrapolate: 'clamp',
-  });
-  const leftCircleScale = translateX.interpolate({
-    inputRange: [0, LEFT_TRIGGER, -(RESIST_AT + 40)],
-    outputRange: [0.45, 0.95, 1.18],
-    extrapolate: 'clamp',
-  });
-
-  // Card lift: follows the finger with a slight tilt and scale-up.
-  const cardRotate = translateX.interpolate({
-    inputRange: [-RESIST_AT, 0, RESIST_AT],
-    outputRange: ['-1.2deg', '0deg', '1.2deg'],
-    extrapolate: 'clamp',
-  });
-  const cardScale = translateX.interpolate({
-    inputRange: [-RESIST_AT, 0, RESIST_AT],
-    outputRange: [1.015, 1, 1.015],
-    extrapolate: 'clamp',
-  });
-
   return (
     <View style={styles.row}>
-      {onSwipeRight ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.circle,
-            styles.circleRight,
-            { opacity: rightCircleOpacity, transform: [{ scale: rightCircleScale }] },
-          ]}
-        >
-          <Ionicons name={rightIcon} size={32} color="#FFFFFF" />
-        </Animated.View>
-      ) : null}
-      {onSwipeLeft ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.circle,
-            styles.circleLeft,
-            { opacity: leftCircleOpacity, transform: [{ scale: leftCircleScale }] },
-          ]}
-        >
-          <Ionicons name={leftIcon} size={28} color="#FFFFFF" />
-        </Animated.View>
-      ) : null}
+      {/* Background layer below the card: same size and corner radius.
+          Left half = right-swipe colour, right half = left-swipe colour.
+          The card physically uncovers whichever side it slides away from;
+          the clipped container keeps the revealed corners rounded exactly
+          like the card's. No icons or labels anywhere. */}
+      <View pointerEvents="none" style={styles.bgLayer}>
+        {onSwipeRight ? <View style={[styles.bgHalf, styles.bgRightAction]} /> : null}
+        {onSwipeLeft ? <View style={[styles.bgHalf, styles.bgLeftAction]} /> : null}
+      </View>
       <Animated.View
-        style={[
-          styles.foreground,
-          { transform: [{ translateX }, { rotate: cardRotate }, { scale: cardScale }] },
-        ]}
+        style={[styles.foreground, { transform: [{ translateX }] }]}
         {...panResponder.panHandlers}
       >
         {children}
@@ -188,28 +128,24 @@ const styles = StyleSheet.create({
   foreground: {
     zIndex: 1,
   },
-  circle: {
+  bgLayer: {
     position: 'absolute',
-    top: '50%',
-    marginTop: -CIRCLE_SIZE / 2,
-    width: CIRCLE_SIZE,
-    height: CIRCLE_SIZE,
-    borderRadius: CIRCLE_SIZE / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
     zIndex: 0,
-    shadowColor: '#1D1235',
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 6,
+    flexDirection: 'row',
   },
-  circleRight: {
-    left: 10,
-    backgroundColor: '#16A34A',
+  bgHalf: {
+    flex: 1,
   },
-  circleLeft: {
-    right: 10,
-    backgroundColor: '#DC2626',
+  bgRightAction: {
+    backgroundColor: colors.success,
+  },
+  bgLeftAction: {
+    backgroundColor: colors.danger,
   },
 });

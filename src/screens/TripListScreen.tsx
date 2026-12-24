@@ -426,7 +426,6 @@ export function TripListScreen({ navigation }: Props) {
               <SwipeRow
                 disabled={saving}
                 onSwipeRight={() => handleSwipeSlipRight(item)}
-                rightIcon={item.status === 'open' ? 'checkmark' : 'arrow-undo-outline'}
                 onSwipeLeft={() => confirmDeleteTrip(item)}
               >
                 <TripCard

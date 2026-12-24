@@ -133,7 +133,6 @@ export function HistoryScreen({ navigation }: Props) {
           renderItem={({ item }) => (
             <SwipeRow
               onSwipeRight={() => void setTripStatus(item.id, 'open')}
-              rightIcon="arrow-undo-outline"
               onSwipeLeft={() => confirmDeleteTrip(item.id)}
             >
               <TripCard
