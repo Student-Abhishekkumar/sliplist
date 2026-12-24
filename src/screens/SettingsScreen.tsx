@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -16,7 +16,6 @@ import { t } from '../i18n';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { useSlipStore } from '../store/useSlipStore';
 import { colors, monoFont, radius, spacing, textStyles } from '../theme';
-import { logWarning } from '../utils/errors';
 import {
   formatSlipNo,
   normalizeSlipPrefix,
@@ -24,27 +23,9 @@ import {
   PAYMENT_MODE_KEYS,
   type SlipProfile,
 } from '../utils/slipProfile';
-import {
-  APP_VERSION,
-  checkForUpdate,
-  downloadAndInstallUpdate,
-  UpdateInstallError,
-  type ReleaseInfo,
-  type UpdateCheckErrorCode,
-} from '../utils/updates';
 
 type ProfileNotice = 'saved' | null;
 type NumberingNotice = 'prefixSaved' | 'resetDone' | null;
-
-type UpdateState =
-  | { status: 'idle' }
-  | { status: 'checking' }
-  | { status: 'available'; release: ReleaseInfo }
-  | { status: 'latest' }
-  | { status: 'error'; code: UpdateCheckErrorCode };
-
-/** Auto-check at most this often per app session when Settings regains focus. */
-const AUTO_CHECK_INTERVAL_MS = 10 * 60 * 1000;
 
 function filterPrefixInput(value: string): string {
   return value
@@ -60,7 +41,7 @@ function cloneProfile(profile: SlipProfile): SlipProfile {
 /**
  * Settings: reusable slip profile (shop/buyer/payment/UPI/logo/visibility) and
  * slip-number prefix + counter reset. Profile edits use a local draft saved
- * explicitly; the About card stays at the bottom.
+ * explicitly.
  */
 export function SettingsScreen() {
   useLanguage();
@@ -81,81 +62,12 @@ export function SettingsScreen() {
   const [prefixInput, setPrefixInput] = useState(() => profile.slipPrefix);
   const [numberingNotice, setNumberingNotice] = useState<NumberingNotice>(null);
   const [numberingError, setNumberingError] = useState<string | null>(null);
-  const [updateState, setUpdateState] = useState<UpdateState>({ status: 'idle' });
-  const [installProgress, setInstallProgress] = useState<number | null>(null);
-  const [installError, setInstallError] = useState<string | null>(null);
-  const checkingRef = useRef(false);
-  const mountedRef = useRef(true);
-  const lastAutoCheckAtRef = useRef(0);
   const header = useCollapsibleHeader();
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  const runUpdateCheck = useCallback(async () => {
-    if (checkingRef.current) return;
-    checkingRef.current = true;
-    setUpdateState({ status: 'checking' });
-    const result = await checkForUpdate();
-    checkingRef.current = false;
-    if (!mountedRef.current) return;
-    if (result.status === 'update') {
-      setUpdateState({ status: 'available', release: result.release });
-    } else if (result.status === 'latest') {
-      setUpdateState({ status: 'latest' });
-    } else {
-      setUpdateState({ status: 'error', code: result.code });
-    }
-  }, []);
-
-  const handleCheckUpdates = useCallback(() => {
-    void runUpdateCheck();
-  }, [runUpdateCheck]);
-
-  const handleInstallUpdate = useCallback(async (release: ReleaseInfo) => {
-    if (installProgress !== null) return;
-    setInstallError(null);
-    setInstallProgress(0);
-    try {
-      // Downloads, verifies SHA-256 (when published) and opens Android's
-      // native installer — nothing leaves the app for a browser page.
-      await downloadAndInstallUpdate(release, (fraction) => {
-        if (mountedRef.current) setInstallProgress(fraction);
-      });
-    } catch (error) {
-      logWarning('updates.install', error);
-      if (!mountedRef.current) return;
-      if (error instanceof UpdateInstallError) {
-        setInstallError(
-          error.code === 'permission-required'
-            ? t('settings.updatesInstallPermission')
-            : error.code === 'checksum-mismatch'
-              ? t('settings.updatesInstallChecksum')
-              : error.code === 'installer-unavailable'
-                ? t('settings.updatesInstallUnavailable')
-                : t('settings.updatesInstallFailed'),
-        );
-      } else {
-        setInstallError(t('settings.updatesInstallFailed'));
-      }
-    } finally {
-      if (mountedRef.current) setInstallProgress(null);
-    }
-  }, [installProgress]);
 
   useFocusEffect(
     useCallback(() => {
       void loadSlipCounter();
-      const now = Date.now();
-      if (now - lastAutoCheckAtRef.current >= AUTO_CHECK_INTERVAL_MS) {
-        lastAutoCheckAtRef.current = now;
-        void runUpdateCheck();
-      }
-    }, [loadSlipCounter, runUpdateCheck]),
+    }, [loadSlipCounter]),
   );
 
   // Keep the prefix field in sync if the saved prefix changes elsewhere.
@@ -457,100 +369,6 @@ export function SettingsScreen() {
               disabled={counterSaving}
             />
           </Card>
-
-          <Card style={styles.sectionCard}>
-            <View style={styles.cardHeader}>
-              <View style={styles.iconWrap}>
-                <Ionicons name="cloud-download-outline" size={22} color={colors.accent} />
-              </View>
-              <View style={styles.cardHeaderText}>
-                <Text style={styles.cardTitle}>{t('settings.updatesTitle')}</Text>
-                <Text style={styles.hint}>{t('settings.updatesHint')}</Text>
-              </View>
-            </View>
-
-            <Text style={styles.version}>
-              {t('settings.updatesCurrent', { version: APP_VERSION })}
-            </Text>
-
-            {updateState.status === 'checking' ? (
-              <Text style={styles.body} accessibilityLiveRegion="polite">
-                {t('settings.updatesChecking')}
-              </Text>
-            ) : null}
-
-            {updateState.status === 'latest' ? (
-              <Text style={styles.success} accessibilityLiveRegion="polite">
-                {t('settings.updatesLatest')}
-              </Text>
-            ) : null}
-
-            {updateState.status === 'available' ? (
-              <View style={styles.updateBox}>
-                <Text style={styles.updateTitle}>
-                  {t('settings.updatesAvailable', { version: updateState.release.version })}
-                </Text>
-                {updateState.release.notes !== '' ? (
-                  <Text style={styles.updateNotes} numberOfLines={4}>
-                    {updateState.release.notes}
-                  </Text>
-                ) : null}
-                <Button
-                  label={
-                    installProgress !== null
-                      ? t('settings.updatesDownloading', {
-                          pct: Math.round(installProgress * 100),
-                        })
-                      : t('settings.updatesInstall')
-                  }
-                  icon="download-outline"
-                  loading={installProgress !== null}
-                  disabled={installProgress !== null}
-                  onPress={() => void handleInstallUpdate(updateState.release)}
-                />
-                {installProgress !== null ? (
-                  <View style={styles.updateProgressTrack}>
-                    <View
-                      style={[
-                        styles.updateProgressFill,
-                        { width: `${Math.round(installProgress * 100)}%` },
-                      ]}
-                    />
-                  </View>
-                ) : null}
-                {installError ? (
-                  <Text style={styles.error} accessibilityLiveRegion="polite">
-                    {installError}
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
-
-            {updateState.status === 'error' ? (
-              <Text style={styles.error} accessibilityLiveRegion="polite">
-                {updateState.code === 'not-found'
-                  ? t('settings.updatesNotFound')
-                  : t('settings.updatesError')}
-              </Text>
-            ) : null}
-
-            <Button
-              label={t('settings.updatesCheck')}
-              variant="secondary"
-              icon="refresh-outline"
-              loading={updateState.status === 'checking'}
-              disabled={updateState.status === 'checking'}
-              onPress={handleCheckUpdates}
-            />
-          </Card>
-
-          <Card style={styles.aboutCard}>
-            <Text style={styles.cardTitle}>{t('settings.aboutTitle')}</Text>
-            <View style={styles.row}>
-              <Ionicons name="cloud-offline-outline" size={20} color={colors.accent} />
-              <Text style={styles.body}>{t('settings.aboutOffline')}</Text>
-            </View>
-          </Card>
         </ContentContainer>
       </ScrollView>
     </Screen>
@@ -643,34 +461,6 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     fontWeight: '700',
   },
-  updateBox: {
-    backgroundColor: colors.accentMuted,
-    borderWidth: 1,
-    borderColor: colors.accentBorder,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    gap: spacing.sm,
-  },
-  updateTitle: {
-    ...textStyles.label,
-    color: colors.accent,
-    fontWeight: '700',
-  },
-  updateNotes: {
-    ...textStyles.secondary,
-  },
-  updateProgressTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
-  },
-  updateProgressFill: {
-    height: '100%',
-    borderRadius: 4,
-    backgroundColor: colors.accent,
-  },
   success: {
     color: colors.success,
     fontSize: 13,
@@ -681,21 +471,5 @@ const styles = StyleSheet.create({
     color: colors.danger,
     fontSize: 13,
     lineHeight: 18,
-  },
-  aboutCard: {
-    gap: spacing.md,
-  },
-  body: {
-    ...textStyles.secondary,
-    flex: 1,
-    minWidth: 0,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  version: {
-    ...textStyles.caption,
   },
 });

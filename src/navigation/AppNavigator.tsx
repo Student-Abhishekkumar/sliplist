@@ -61,7 +61,7 @@ function SettingsNavigator() {
   );
 }
 
-/** Root: floating glass tabs (click + drag), hidden on nested trip screens. */
+/** Root: floating glass tab bar (tap to switch), hidden on nested trip screens. */
 export function AppNavigator() {
   useLanguage();
 

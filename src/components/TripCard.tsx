@@ -1,9 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t, tCount } from '../i18n';
 import type { TripSummary } from '../repositories';
-import { colors, radius, shadows, spacing, states, sunsetGradient, textStyles } from '../theme';
+import { colors, radius, shadows, spacing, states, textStyles } from '../theme';
 import { formatDisplayDate, titleIncludesDate } from '../utils/date';
 import { Badge } from './Badge';
 
@@ -32,13 +31,6 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
       }
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
-      <LinearGradient
-        pointerEvents="none"
-        colors={[...sunsetGradient]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 1 }}
-        style={styles.accentBar}
-      />
       <View style={styles.body}>
         <View style={styles.titleRow}>
           <View style={styles.titleWrap}>
@@ -112,31 +104,19 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: 'rgba(255, 253, 248, 0.62)',
+    backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.85)',
+    borderColor: colors.border,
     padding: spacing.lg,
-    paddingLeft: spacing.xl + spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     overflow: 'hidden',
-    shadowColor: colors.accent,
-    shadowOpacity: 0.14,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
-  },
-  accentBar: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 5,
+    ...shadows.card,
   },
   pressed: {
-    backgroundColor: colors.surfaceHigh,
+    backgroundColor: colors.surfacePressed,
     opacity: states.pressedOpacity,
     transform: [{ scale: states.pressedScale }],
   },
@@ -210,7 +190,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: -7,
     borderWidth: 2,
-    borderColor: 'rgba(255, 253, 248, 0.95)',
+    borderColor: colors.surface,
   },
   avatarFirst: {
     marginLeft: 0,

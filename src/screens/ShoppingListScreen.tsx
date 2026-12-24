@@ -1161,9 +1161,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   addBox: {
-    backgroundColor: 'rgba(255, 253, 248, 0.72)',
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.85)',
+    borderColor: colors.border,
     borderRadius: radius.lg,
     ...shadows.card,
   },
@@ -1318,8 +1318,8 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   itemCardBought: {
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.background,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceHigh,
   },
   itemTopRow: {
     flexDirection: 'row',
