@@ -430,10 +430,8 @@ function ShoppingItemCard({
     <SwipeRow
       disabled={disabled}
       onSwipeRight={onToggle}
-      rightLabel={bought ? t('shopping.undo') : t('common.done')}
       rightIcon={bought ? 'arrow-undo-outline' : 'checkmark'}
       onSwipeLeft={onDelete}
-      leftLabel={t('common.delete')}
     >
     <Card style={[styles.itemCard, bought && styles.itemCardBought]}>
       <View style={styles.itemTopRow}>

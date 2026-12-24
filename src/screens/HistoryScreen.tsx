@@ -133,10 +133,8 @@ export function HistoryScreen({ navigation }: Props) {
           renderItem={({ item }) => (
             <SwipeRow
               onSwipeRight={() => void setTripStatus(item.id, 'open')}
-              rightLabel={t('tripDetail.reopen')}
               rightIcon="arrow-undo-outline"
               onSwipeLeft={() => confirmDeleteTrip(item.id)}
-              leftLabel={t('common.delete')}
             >
               <TripCard
                 trip={item}
