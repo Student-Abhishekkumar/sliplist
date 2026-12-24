@@ -1,10 +1,3 @@
-import {
-  cacheDirectory,
-  createDownloadResumable,
-  deleteAsync,
-  getInfoAsync,
-  makeDirectoryAsync,
-} from 'expo-file-system/legacy';
 import appConfig from '../../app.json';
 import {
   canInstallUnknownApps,
@@ -314,6 +307,12 @@ export async function downloadAndInstallUpdate(
       "Allow 'Install unknown apps' for SlipList, then tap Update again.",
     );
   }
+
+  // Loaded lazily on purpose: update checks run on the home screen at launch,
+  // and the (native-backed) file-system module should only load when the
+  // user actually starts a download.
+  const { cacheDirectory, createDownloadResumable, deleteAsync, getInfoAsync, makeDirectoryAsync } =
+    await import('expo-file-system/legacy');
 
   const baseDir = `${cacheDirectory ?? ''}updates/`;
   await makeDirectoryAsync(baseDir, { intermediates: true }).catch(() => undefined);

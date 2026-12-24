@@ -1,10 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { colors, spacing, sunsetGradient } from '../theme';
@@ -14,41 +21,59 @@ const TAB_COUNT = 3;
 const PILL_PADDING = 6;
 const BAR_HEIGHT = 64;
 
-interface GlassTabBarProps {
-  /** Committed section index (drives icon tint when not scrubbing). */
-  page: number;
-  /** Continuous pager position (0..2); the highlight follows it 1:1. */
-  pageProgress: SharedValue<number>;
-  /** Measured tab width, written by this bar on layout, read by the drag. */
-  itemWidth: SharedValue<number>;
-  /** Select a section (pager springs to it and commits the page). */
-  onSelectPage: (index: number) => void;
-  /** Tap/drag lifecycle hooks for the pager (visibility + haptics). */
-  onDragStart?: () => void;
-  onDragEnd?: () => void;
-}
-
 /**
- * Floating liquid-glass tab bar: Slips / History / Settings.
+ * Floating liquid-glass tab bar with three stops: Slips, History, Settings.
  * Both input modes work side by side:
- * - Tap a tab to spring the pager to that section.
- * - Drag sideways along the bar: the gradient highlight tracks the finger
- *   1:1 (Reanimated worklet, haptic ticks at each boundary) AND the section
- *   pager itself follows the same drag amount, so the sections slide as one
- *   connected surface instead of jumping like separate windows on release.
+ * - Tap a tab to switch (ordinary Pressables).
+ * - Drag sideways along the bar: the gradient highlight follows the finger
+ *   1:1 (Reanimated worklet), haptic ticks fire at each boundary, and the
+ *   nearest section is selected on release with a spring settle.
+ * History lives inside the Trips stack, so its stop navigates to that nested
+ * screen instead of being a fourth navigator route. The bar hides itself on
+ * nested trip screens (detail, forms, shopping…) exactly like the previous
+ * tab bar did — it only shows on the section roots (Slips, History, Settings).
  */
-export function GlassTabBar({
-  page,
-  pageProgress,
-  itemWidth,
-  onSelectPage,
-  onDragStart,
-  onDragEnd,
-}: GlassTabBarProps) {
+export function GlassTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const [barWidth, setBarWidth] = useState(0);
   const [scrubIndex, setScrubIndex] = useState<number | null>(null);
-  const dragStartProgress = useRef(0);
-  const lastTickIndex = useRef(page);
+
+  const itemWidth = Math.max(0, (barWidth - PILL_PADDING * 2) / TAB_COUNT);
+  const highlightX = useSharedValue(0);
+  const dragStartX = useSharedValue(0);
+  const lastTickIndex = useRef(0);
+
+  const focusedRoute = state.routes[state.index]!;
+  const nestedName =
+    focusedRoute.name === 'TripsTab'
+      ? (getFocusedRouteNameFromRoute(focusedRoute) ?? 'TripList')
+      : null;
+
+  const selectedIndex =
+    focusedRoute.name === 'SettingsTab' ? 2 : nestedName === 'History' ? 1 : 0;
+
+  const isHidden =
+    focusedRoute.name === 'TripsTab' && nestedName !== 'TripList' && nestedName !== 'History';
+
+  const selectTab = (index: number) => {
+    setScrubIndex(null);
+    if (index === 2) {
+      const event = navigation.emit({
+        type: 'tabPress',
+        target: focusedRoute.key,
+        canPreventDefault: true,
+      });
+      if (focusedRoute.name !== 'SettingsTab' && !event.defaultPrevented) {
+        navigation.navigate('SettingsTab');
+      }
+      return;
+    }
+    if (index === 1) {
+      navigation.navigate('TripsTab', { screen: 'History' });
+    } else {
+      navigation.navigate('TripsTab', { screen: 'TripList' });
+    }
+  };
 
   const tickHaptic = (index: number) => {
     if (index === lastTickIndex.current) return;
@@ -56,41 +81,42 @@ export function GlassTabBar({
     Haptics.selectionAsync().catch(() => undefined);
   };
 
+  useEffect(() => {
+    if (scrubIndex !== null || itemWidth <= 0) return;
+    highlightX.value = withSpring(selectedIndex * itemWidth, { damping: 20, stiffness: 320 });
+  }, [selectedIndex, itemWidth, scrubIndex, highlightX]);
+
   const panGesture = Gesture.Pan()
     .activeOffsetX([-12, 12])
     .onStart(() => {
-      dragStartProgress.current = pageProgress.value;
-      if (onDragStart) runOnJS(onDragStart)();
+      dragStartX.value = highlightX.value;
     })
     .onUpdate((event) => {
-      const width = itemWidth.value;
-      if (width <= 0) return;
-      const next = Math.min(
-        TAB_COUNT - 1,
-        Math.max(0, dragStartProgress.current + event.translationX / width),
-      );
-      pageProgress.value = next;
-      const nearest = Math.round(next);
+      if (itemWidth <= 0) return;
+      const maxX = itemWidth * (TAB_COUNT - 1);
+      const next = Math.min(maxX, Math.max(0, dragStartX.value + event.translationX));
+      highlightX.value = next;
+      const nearest = Math.round(next / itemWidth);
       runOnJS(tickHaptic)(nearest);
       runOnJS(setScrubIndex)(nearest);
     })
     .onEnd(() => {
-      const target = Math.min(
-        TAB_COUNT - 1,
-        Math.max(0, Math.round(pageProgress.value)),
-      );
-      runOnJS(onSelectPage)(target);
+      if (itemWidth <= 0) return;
+      const target = Math.min(TAB_COUNT - 1, Math.max(0, Math.round(highlightX.value / itemWidth)));
+      highlightX.value = withSpring(target * itemWidth, { damping: 20, stiffness: 320 });
+      runOnJS(selectTab)(target);
     })
     .onFinalize(() => {
       runOnJS(setScrubIndex)(null);
-      if (onDragEnd) runOnJS(onDragEnd)();
     });
 
   const highlightStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: pageProgress.value * itemWidth.value }],
+    transform: [{ translateX: highlightX.value }],
   }));
 
-  const activeIndex = scrubIndex ?? page;
+  if (isHidden) return null;
+
+  const activeIndex = scrubIndex ?? selectedIndex;
   const items = [
     {
       label: t('tabs.trips'),
@@ -112,34 +138,40 @@ export function GlassTabBar({
   return (
     <View
       testID="glass-tab-bar"
-      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}
+      style={[
+        styles.wrap,
+        { paddingBottom: Math.max(insets.bottom, spacing.sm) },
+      ]}
     >
       <GestureDetector gesture={panGesture}>
-        <GlassSurface intensity={62} tintColor="rgba(255, 253, 248, 0.42)" style={styles.pill}>
-          <View
-            style={styles.bar}
-            onLayout={(event) => {
-              itemWidth.value =
-                (event.nativeEvent.layout.width - PILL_PADDING * 2) / TAB_COUNT;
-            }}
-          >
-            <Animated.View pointerEvents="none" style={[styles.highlightWrap, highlightStyle]}>
-              <LinearGradient
-                colors={[...sunsetGradient]}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={styles.highlight}
-              />
-            </Animated.View>
+        <GlassSurface
+          intensity={62}
+          tintColor="rgba(255, 253, 248, 0.42)"
+          style={styles.pill}
+        >
+          <View style={styles.bar} onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}>
+            {itemWidth > 0 ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.highlight, { width: itemWidth }, highlightStyle]}
+              >
+                <LinearGradient
+                  colors={[...sunsetGradient]}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              </Animated.View>
+            ) : null}
             {items.map((item, index) => {
               const active = index === activeIndex;
               return (
                 <Pressable
                   key={item.label}
-                  onPress={() => onSelectPage(index)}
+                  onPress={() => selectTab(index)}
                   accessibilityRole="tab"
                   accessibilityLabel={item.label}
-                  accessibilityState={{ selected: index === page }}
+                  accessibilityState={{ selected: index === selectedIndex }}
                   style={styles.tab}
                 >
                   <Ionicons
@@ -147,7 +179,10 @@ export function GlassTabBar({
                     size={20}
                     color={active ? colors.onAccent : colors.textMuted}
                   />
-                  <Text numberOfLines={1} style={[styles.tabLabel, active && styles.tabLabelActive]}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.tabLabel, active && styles.tabLabelActive]}
+                  >
                     {item.label}
                   </Text>
                 </Pressable>
@@ -175,17 +210,13 @@ const styles = StyleSheet.create({
     padding: PILL_PADDING,
     position: 'relative',
   },
-  highlightWrap: {
+  highlight: {
     position: 'absolute',
     top: PILL_PADDING,
     bottom: PILL_PADDING,
     left: PILL_PADDING,
-    width: '33.333%',
     borderRadius: 999,
     overflow: 'hidden',
-  },
-  highlight: {
-    flex: 1,
   },
   tab: {
     flex: 1,
