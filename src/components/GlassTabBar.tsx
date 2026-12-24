@@ -87,7 +87,7 @@ export function GlassTabBar({ state, navigation }: BottomTabBarProps) {
     >
       <GlassSurface
         intensity={62}
-        tintColor="rgba(255, 253, 248, 0.42)"
+        tintGradient={['rgba(255, 253, 248, 0.62)', 'rgba(255, 253, 248, 0.42)']}
         style={styles.pill}
       >
         <View style={styles.bar} onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}>
@@ -146,6 +146,13 @@ const styles = StyleSheet.create({
   },
   pill: {
     borderRadius: 999,
+    // Preview glass shadow (soft rose, 0 12px 28px) — overrides the shared
+    // GlassSurface shadow so the floating pill matches the approved look 1:1.
+    shadowColor: '#BE3C3C',
+    shadowOpacity: 0.22,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 10,
   },
   bar: {
     height: BAR_HEIGHT,

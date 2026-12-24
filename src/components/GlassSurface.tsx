@@ -1,13 +1,18 @@
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors } from '../theme';
 
 interface GlassSurfaceProps {
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
   /** Translucent tint laid over the blur (keeps text contrast on busy glass). */
   tintColor?: string;
+  /**
+   * Optional two-stop diagonal tint gradient (top-left → bottom-right) used
+   * instead of the flat tintColor — matches the Sunset Pop preview glass.
+   */
+  tintGradient?: readonly [string, string];
   intensity?: number;
 }
 
@@ -21,6 +26,7 @@ export function GlassSurface({
   children,
   style,
   tintColor = 'rgba(255, 253, 248, 0.55)',
+  tintGradient,
   intensity = 55,
 }: GlassSurfaceProps) {
   return (
@@ -31,7 +37,17 @@ export function GlassSurface({
         blurMethod="dimezisBlurViewSdk31Plus"
         style={StyleSheet.absoluteFill}
       />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tintColor }]} />
+      {tintGradient ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[...tintGradient]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tintColor }]} />
+      )}
       {children}
     </View>
   );
@@ -42,8 +58,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.85)',
-    backgroundColor: colors.surface,
-    shadowColor: colors.shadow,
+    // No solid background here on purpose: a filled surface behind the
+    // BlurView renders as an opaque slab on Android and covers the
+    // backdrop. Transparent lets the blur sample the sunset mesh behind.
+    shadowColor: '#7C2D12',
     shadowOpacity: 0.14,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
