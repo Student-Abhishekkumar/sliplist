@@ -1,6 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useRef, type ReactNode } from 'react';
-import { Animated, PanResponder, StyleSheet, View } from 'react-native';
-import { colors, radius } from '../theme';
+import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { colors, radius, spacing } from '../theme';
 
 interface SwipeRowProps {
   children: ReactNode;
@@ -8,6 +9,10 @@ interface SwipeRowProps {
   onSwipeRight?: () => void;
   /** Fired when the row is swiped far enough to the left (e.g. delete). */
   onSwipeLeft?: () => void;
+  rightLabel?: string;
+  rightIcon?: keyof typeof Ionicons.glyphMap;
+  leftLabel?: string;
+  leftIcon?: keyof typeof Ionicons.glyphMap;
   disabled?: boolean;
 }
 
@@ -36,6 +41,10 @@ export function SwipeRow({
   children,
   onSwipeRight,
   onSwipeLeft,
+  rightLabel,
+  rightIcon = 'checkmark',
+  leftLabel,
+  leftIcon = 'trash-outline',
   disabled = false,
 }: SwipeRowProps) {
   const translateX = useRef(new Animated.Value(0)).current;
@@ -108,8 +117,30 @@ export function SwipeRow({
           the clipped container keeps the revealed corners rounded exactly
           like the card's. No icons or labels anywhere. */}
       <View pointerEvents="none" style={styles.bgLayer}>
-        {onSwipeRight ? <View style={[styles.bgHalf, styles.bgRightAction]} /> : null}
-        {onSwipeLeft ? <View style={[styles.bgHalf, styles.bgLeftAction]} /> : null}
+        {onSwipeRight ? (
+          <View style={[styles.bgHalf, styles.bgRightAction, styles.bgActionLeft]}>
+            <View style={styles.iconCircle}>
+              <Ionicons name={rightIcon} size={22} color={colors.success} />
+            </View>
+            {rightLabel ? (
+              <View style={styles.actionLabelPill}>
+                <Text style={styles.actionLabel}>{rightLabel}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        {onSwipeLeft ? (
+          <View style={[styles.bgHalf, styles.bgLeftAction, styles.bgActionRight]}>
+            <View style={styles.iconCircle}>
+              <Ionicons name={leftIcon} size={20} color={colors.danger} />
+            </View>
+            {leftLabel ? (
+              <View style={styles.actionLabelPill}>
+                <Text style={styles.actionLabel}>{leftLabel}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </View>
       <Animated.View
         style={[styles.foreground, { transform: [{ translateX }] }]}
@@ -141,6 +172,45 @@ const styles = StyleSheet.create({
   },
   bgHalf: {
     flex: 1,
+  },
+  bgActionLeft: {
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    paddingLeft: spacing.sm + 2,
+    gap: spacing.xs,
+  },
+  bgActionRight: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    paddingRight: spacing.sm + 2,
+    gap: spacing.xs,
+  },
+  iconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#18181B',
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  actionLabelPill: {
+    backgroundColor: 'rgba(0, 0, 0, 0.62)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.4)',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
+  },
+  actionLabel: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
   bgRightAction: {
     backgroundColor: colors.success,

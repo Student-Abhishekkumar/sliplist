@@ -4,58 +4,58 @@ import { Platform, StyleSheet } from 'react-native';
 export { receiptColors } from './receipt';
 
 /**
- * SlipList palette (Sunset Pop): warm cream paper, soft white glass surfaces,
- * deep rose primary ink and burnt-orange structure accents. Rose is reserved
- * for primary actions, selection and focus; orange carries secondary controls
- * and metadata. Coral/rose/amber gradients are used only for heroes, primary
- * buttons and the floating glass tab highlight. All text pairs meet WCAG AA
- * (4.5:1) on their surfaces. Print/receipt colours live in `receipt.ts`.
+ * SlipList palette (matched light theme): warm cream background, pure
+ * white surfaces, one neutral border/text family, solid rose accent with
+ * orange structure. No gradients anywhere in the UI — flat solid colours
+ * with layered elevation shadows carry the depth. All text pairs meet
+ * WCAG AA (4.5:1) on their surfaces. Print/receipt colours live in
+ * `receipt.ts`.
  */
 export const colors = {
-  background: '#FFF6EC',
-  backgroundElevated: '#FFFDF8',
-  surface: '#FFFDF8',
-  surfaceHigh: '#FFEFE0',
-  surfacePressed: '#FFE3D3',
-  border: '#F3DFCE',
-  borderSubtle: '#F7EADB',
-  divider: '#F9EEDF',
+  background: '#FFF8F0',
+  backgroundElevated: '#FFFFFF',
+  surface: '#FFFFFF',
+  surfaceHigh: '#FFF1E6',
+  surfacePressed: '#FFE4D3',
+  border: '#E4E4E7',
+  borderSubtle: '#ECECF1',
+  divider: '#F1F1F4',
 
-  accent: '#BE123C',
-  accentPressed: '#9F1239',
-  accentMuted: 'rgba(190, 18, 60, 0.08)',
-  accentBorder: 'rgba(190, 18, 60, 0.28)',
+  accent: '#E11D48',
+  accentPressed: '#BE123C',
+  accentMuted: 'rgba(225, 29, 72, 0.08)',
+  accentBorder: 'rgba(225, 29, 72, 0.28)',
   onAccent: '#FFFFFF',
 
-  structure: '#C2410C',
-  structureMuted: 'rgba(194, 65, 12, 0.08)',
-  structureBorder: 'rgba(194, 65, 12, 0.28)',
+  structure: '#EA580C',
+  structureMuted: 'rgba(234, 88, 12, 0.09)',
+  structureBorder: 'rgba(234, 88, 12, 0.32)',
 
-  textPrimary: '#1D1235',
-  textSecondary: '#564E70',
-  textMuted: '#6E5F74',
-  textDisabled: '#B3ABC6',
+  textPrimary: '#18181B',
+  textSecondary: '#3F3F46',
+  textMuted: '#71717A',
+  textDisabled: '#A1A1AA',
 
-  danger: '#D92D4B',
-  dangerMuted: 'rgba(217, 45, 75, 0.08)',
-  dangerBorder: 'rgba(217, 45, 75, 0.28)',
-  success: '#14663F',
-  successMuted: 'rgba(20, 102, 63, 0.08)',
-  successBorder: 'rgba(20, 102, 63, 0.28)',
-  warning: '#8A5A00',
-  warningMuted: 'rgba(138, 90, 0, 0.10)',
-  warningBorder: 'rgba(138, 90, 0, 0.28)',
+  danger: '#DC2626',
+  dangerMuted: 'rgba(220, 38, 38, 0.08)',
+  dangerBorder: 'rgba(220, 38, 38, 0.28)',
+  success: '#16A34A',
+  successMuted: 'rgba(22, 163, 74, 0.10)',
+  successBorder: 'rgba(22, 163, 74, 0.30)',
+  warning: '#92400E',
+  warningMuted: 'rgba(146, 64, 14, 0.10)',
+  warningBorder: 'rgba(146, 64, 14, 0.28)',
 
-  overlay: 'rgba(29, 18, 53, 0.62)',
-  scrim: 'rgba(29, 18, 53, 0.42)',
-  shadow: '#7C2D12',
+  overlay: 'rgba(24, 24, 27, 0.62)',
+  scrim: 'rgba(24, 24, 27, 0.42)',
+  shadow: '#18181B',
   transparent: 'transparent',
 } as const;
 
-/** Sunset Pop gradient stops (coral → rose → amber) for heroes and primary actions. */
-export const sunsetGradient = ['#FF6B35', '#F43F5E', '#FFB03A'] as const;
-/** Deep stops where white text must stay readable (gradient start / solid pills). */
-export const sunsetGradientDeep = ['#BE123C', '#F43F5E', '#FF8A3D'] as const;
+/** Solid accent stops kept for callers that still import the old names. */
+export const sunsetGradient = ['#F97316', '#F43F5E', '#F43F5E'] as const;
+/** Kept for compatibility; UI surfaces now use solid `colors.accent`. */
+export const sunsetGradientDeep = ['#E11D48', '#E11D48', '#E11D48'] as const;
 
 /**
  * Interaction-state tokens shared by Button, Chip, IconButton, ToggleRow and
@@ -95,30 +95,30 @@ export const anime = {
 export const shadows = {
   card: {
     shadowColor: colors.shadow,
-    shadowOpacity: 0.06,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 2,
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 3,
   },
   raised: {
     shadowColor: colors.shadow,
-    shadowOpacity: 0.14,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 6,
   },
   dock: {
     shadowColor: colors.shadow,
-    shadowOpacity: 0.06,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: -6 },
-    elevation: 8,
+    shadowOpacity: 0.18,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 14 },
+    elevation: 10,
   },
   sheet: {
     shadowColor: colors.shadow,
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 32,
+    shadowOffset: { width: 0, height: 16 },
     elevation: 12,
   },
 } as const;

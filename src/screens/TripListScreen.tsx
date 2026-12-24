@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import Animated, {
   useAnimatedStyle,
@@ -32,7 +31,7 @@ import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import type { TripSummary } from '../repositories';
 import { useTripStore } from '../store/useTripStore';
-import { colors, layout, radius, shadows, spacing, states, sunsetGradientDeep, textStyles } from '../theme';
+import { colors, layout, radius, shadows, spacing, states, textStyles } from '../theme';
 import { formatDisplayDate, todayIso } from '../utils/date';
 import {
   checkForUpdate,
@@ -231,13 +230,6 @@ export function TripListScreen({ navigation }: Props) {
   const listHeader = (
     <View style={styles.headerBlock}>
       <View style={styles.hero}>
-        <LinearGradient
-          pointerEvents="none"
-          colors={[...sunsetGradientDeep]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
         <View pointerEvents="none" style={styles.heroOrbLarge} />
         <View pointerEvents="none" style={styles.heroOrbSmall} />
         <View style={styles.heroTopRow}>
@@ -324,13 +316,6 @@ export function TripListScreen({ navigation }: Props) {
 
       {availableRelease && !updateDismissed ? (
         <View style={styles.updateBanner}>
-          <LinearGradient
-            pointerEvents="none"
-            colors={[...sunsetGradientDeep]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
           <View style={styles.updateBannerText}>
             <Text style={styles.updateBannerTitle}>
               {t('settings.updatesAvailable', { version: availableRelease.version })}
@@ -426,7 +411,10 @@ export function TripListScreen({ navigation }: Props) {
               <SwipeRow
                 disabled={saving}
                 onSwipeRight={() => handleSwipeSlipRight(item)}
+                rightLabel={item.status === 'open' ? t('common.done') : t('tripDetail.reopen')}
+                rightIcon={item.status === 'open' ? 'checkmark' : 'arrow-undo-outline'}
                 onSwipeLeft={() => confirmDeleteTrip(item)}
+                leftLabel={t('common.delete')}
               >
                 <TripCard
                   trip={item}
@@ -486,15 +474,8 @@ export function TripListScreen({ navigation }: Props) {
             disabled={creating || saving}
             accessibilityRole="button"
             accessibilityLabel={t('trips.newTrip')}
-            style={({ pressed }) => [styles.fabMini, pressed && styles.fabPressed]}
+            style={({ pressed }) => [styles.fabMini, styles.fabMiniNew, pressed && styles.fabPressed]}
           >
-            <LinearGradient
-              pointerEvents="none"
-              colors={['#BE123C', '#F43F5E']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
             <Ionicons name="add" size={24} color={colors.onAccent} />
           </Pressable>
         </Animated.View>
@@ -512,15 +493,8 @@ export function TripListScreen({ navigation }: Props) {
             }}
             accessibilityRole="button"
             accessibilityLabel={t('trips.quickPaste')}
-            style={({ pressed }) => [styles.fabMini, pressed && styles.fabPressed]}
+            style={({ pressed }) => [styles.fabMini, styles.fabMiniPaste, pressed && styles.fabPressed]}
           >
-            <LinearGradient
-              pointerEvents="none"
-              colors={['#EA580C', '#FF8A3D']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
             <Ionicons name="clipboard-outline" size={22} color={colors.onAccent} />
           </Pressable>
         </Animated.View>
@@ -538,15 +512,8 @@ export function TripListScreen({ navigation }: Props) {
             }}
             accessibilityRole="button"
             accessibilityLabel={t('trips.quickScan')}
-            style={({ pressed }) => [styles.fabMini, pressed && styles.fabPressed]}
+            style={({ pressed }) => [styles.fabMini, styles.fabMiniScan, pressed && styles.fabPressed]}
           >
-            <LinearGradient
-              pointerEvents="none"
-              colors={['#FFB03A', '#FF6B35']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
             <Ionicons name="scan-outline" size={22} color={colors.onAccent} />
           </Pressable>
         </Animated.View>
@@ -559,13 +526,6 @@ export function TripListScreen({ navigation }: Props) {
           testID="home-new-slip"
           style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
         >
-          <LinearGradient
-            pointerEvents="none"
-            colors={[...sunsetGradientDeep]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
           {creating ? (
             <ActivityIndicator color={colors.onAccent} size="small" />
           ) : (
@@ -678,6 +638,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   hero: {
+    backgroundColor: colors.accent,
     borderRadius: radius.xl,
     padding: spacing.xl,
     gap: spacing.xs,
@@ -864,6 +825,7 @@ const styles = StyleSheet.create({
     height: spacing.md,
   },
   updateBanner: {
+    backgroundColor: colors.accent,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -962,7 +924,17 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 7,
   },
+  fabMiniNew: {
+    backgroundColor: colors.accent,
+  },
+  fabMiniPaste: {
+    backgroundColor: '#EA580C',
+  },
+  fabMiniScan: {
+    backgroundColor: '#F59E0B',
+  },
   fab: {
+    backgroundColor: colors.accent,
     width: 58,
     height: 58,
     borderRadius: 29,

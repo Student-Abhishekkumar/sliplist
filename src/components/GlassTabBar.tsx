@@ -1,12 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
-import { colors, spacing, sunsetGradient } from '../theme';
+import { colors, spacing } from '../theme';
 import { GlassSurface } from './GlassSurface';
 
 const TAB_COUNT = 3;
@@ -87,7 +86,7 @@ export function GlassTabBar({ state, navigation }: BottomTabBarProps) {
     >
       <GlassSurface
         intensity={62}
-        tintGradient={['rgba(255, 253, 248, 0.62)', 'rgba(255, 253, 248, 0.42)']}
+        tintColor="rgba(255, 255, 255, 0.55)"
         style={styles.pill}
       >
         <View style={styles.bar} onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}>
@@ -98,14 +97,7 @@ export function GlassTabBar({ state, navigation }: BottomTabBarProps) {
                 styles.highlight,
                 { width: itemWidth, left: PILL_PADDING + selectedIndex * itemWidth },
               ]}
-            >
-              <LinearGradient
-                colors={[...sunsetGradient]}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={StyleSheet.absoluteFill}
-              />
-            </View>
+            />
           ) : null}
           {items.map((item, index) => {
             const active = index === selectedIndex;
@@ -146,10 +138,8 @@ const styles = StyleSheet.create({
   },
   pill: {
     borderRadius: 999,
-    // Preview glass shadow (soft rose, 0 12px 28px) — overrides the shared
-    // GlassSurface shadow so the floating pill matches the approved look 1:1.
-    shadowColor: '#BE3C3C',
-    shadowOpacity: 0.22,
+    shadowColor: '#18181B',
+    shadowOpacity: 0.18,
     shadowRadius: 22,
     shadowOffset: { width: 0, height: 12 },
     elevation: 10,
@@ -166,6 +156,7 @@ const styles = StyleSheet.create({
     bottom: PILL_PADDING,
     borderRadius: 999,
     overflow: 'hidden',
+    backgroundColor: '#F43F5E',
   },
   tab: {
     flex: 1,

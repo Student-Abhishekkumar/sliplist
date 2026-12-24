@@ -330,7 +330,7 @@ export const en = {
   'shopping.splitPreview': 'Split preview',
   'shopping.printSlip': 'Print slip',
   'shopping.setPrice': 'Price',
-  'shopping.pricePlaceholder': 'Price',
+  'shopping.pricePlaceholder': 'Add price',
   'shopping.priceInputLabel': 'Price for {name}',
   'shopping.priceMore': 'Price options for {name}',
   'shopping.editItemLabel': 'Edit {name}',

@@ -392,6 +392,20 @@ function ToolButton({ icon, label, onPress, testID, loading = false }: ToolButto
   );
 }
 
+/** Tinted quantity pills per item (deterministic by id, matched light palette). */
+const QTY_TINTS = [
+  { bg: '#E0F2FE', border: '#7DD3FC', text: '#0369A1' },
+  { bg: '#FEF3C7', border: '#FCD34D', text: '#92400E' },
+  { bg: '#DCFCE7', border: '#86EFAC', text: '#166534' },
+  { bg: '#FFEDD5', border: '#FDBA74', text: '#9A3412' },
+] as const;
+
+function qtyTint(id: string): (typeof QTY_TINTS)[number] {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) hash += id.charCodeAt(i);
+  return QTY_TINTS[hash % QTY_TINTS.length]!;
+}
+
 interface ShoppingItemCardProps {
   item: ShoppingItem;
   candidates: ParticipantCandidate[];
@@ -430,7 +444,10 @@ function ShoppingItemCard({
     <SwipeRow
       disabled={disabled}
       onSwipeRight={onToggle}
+      rightLabel={bought ? t('shopping.undo') : t('common.done')}
+      rightIcon={bought ? 'arrow-undo-outline' : 'checkmark'}
       onSwipeLeft={onDelete}
+      leftLabel={t('common.delete')}
     >
     <Card style={[styles.itemCard, bought && styles.itemCardBought]}>
       <View style={styles.itemTopRow}>
@@ -482,13 +499,25 @@ function ShoppingItemCard({
               accessibilityLabel={t('shopping.editQtyLabel', { name: item.name })}
               accessibilityState={{ disabled }}
               hitSlop={4}
-              style={({ pressed }) => [styles.qtyPress, pressed && !disabled && styles.qtyPressed]}
+              style={({ pressed }) => [
+                styles.qtyPress,
+                styles.qtyPill,
+                { backgroundColor: qtyTint(item.id).bg, borderColor: qtyTint(item.id).border },
+                pressed && !disabled && styles.qtyPressed,
+              ]}
             >
-              <Text style={styles.itemQty}>{formatQtyWithUnit(item.totalQtyMilli, item.unit)}</Text>
-              <Ionicons name="pencil-outline" size={13} color={colors.structure} />
+              <Text style={[styles.itemQty, { color: qtyTint(item.id).text }]}>{formatQtyWithUnit(item.totalQtyMilli, item.unit)}</Text>
+              <Ionicons name="pencil-outline" size={13} color={qtyTint(item.id).text} />
             </Pressable>
           ) : (
-            <Text style={styles.itemQty}>{formatQtyWithUnit(item.totalQtyMilli, item.unit)}</Text>
+            <View
+              style={[
+                styles.qtyPill,
+                { backgroundColor: qtyTint(item.id).bg, borderColor: qtyTint(item.id).border },
+              ]}
+            >
+              <Text style={[styles.itemQty, { color: qtyTint(item.id).text }]}>{formatQtyWithUnit(item.totalQtyMilli, item.unit)}</Text>
+            </View>
           )}
         </View>
 
@@ -1389,6 +1418,13 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 13,
     lineHeight: 18,
+  },
+  qtyPill: {
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    alignSelf: 'flex-start',
   },
   qtyPress: {
     flexDirection: 'row',

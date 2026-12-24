@@ -1,9 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t, tCount } from '../i18n';
 import type { TripSummary } from '../repositories';
-import { colors, radius, shadows, spacing, states, sunsetGradient } from '../theme';
+import { colors, radius, shadows, spacing, states } from '../theme';
 import { formatDisplayDate, titleIncludesDate } from '../utils/date';
 import { formatPaise } from '../utils/money';
 
@@ -14,6 +13,15 @@ interface TripCardProps {
 }
 
 const AVATAR_COLORS = [colors.accent, colors.structure, colors.success, '#B45309'];
+
+/** Solid accent-bar colours, one per slip (picked deterministically by id). */
+const ACCENT_BAR_COLORS = ['#F97316', '#0EA5E9', '#16A34A', '#8B5CF6'] as const;
+
+function accentBarColor(id: string): string {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) hash += id.charCodeAt(i);
+  return ACCENT_BAR_COLORS[hash % ACCENT_BAR_COLORS.length]!;
+}
 
 /**
  * Slip summary card used in the active list and history. Receipt-style
@@ -47,13 +55,7 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.topRow}>
-        <LinearGradient
-          pointerEvents="none"
-          colors={[...sunsetGradient]}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={styles.accentBar}
-        />
+        <View style={[styles.accentBar, { backgroundColor: accentBarColor(trip.id) }]} />
         <View style={styles.body}>
           <Text style={styles.title} numberOfLines={2}>
             {trip.title}
@@ -69,15 +71,9 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
         </View>
         {showStatus ? (
           isOpen ? (
-            <LinearGradient
-              pointerEvents="none"
-              colors={['#FF6B35', '#F43F5E']}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={styles.pill}
-            >
+            <View style={[styles.pill, styles.pillOpen]}>
               <Text style={styles.pillText}>{t('trips.statusOpen')}</Text>
-            </LinearGradient>
+            </View>
           ) : (
             <View style={[styles.pill, styles.pillDone]}>
               <Text style={styles.pillText}>{t('trips.statusCompleted')}</Text>
@@ -106,11 +102,8 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
 
       <View style={styles.tear}>
         <View style={styles.progressTrack}>
-          <LinearGradient
+          <View
             pointerEvents="none"
-            colors={[...sunsetGradient]}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
             style={[styles.progressFill, { width: `${progressPct}%` }]}
           />
         </View>
@@ -190,6 +183,9 @@ const styles = StyleSheet.create({
   pillDone: {
     backgroundColor: colors.success,
   },
+  pillOpen: {
+    backgroundColor: '#F43F5E',
+  },
   pillText: {
     color: colors.onAccent,
     fontSize: 10.5,
@@ -235,6 +231,7 @@ const styles = StyleSheet.create({
   progressFill: {
     height: '100%',
     borderRadius: 4,
+    backgroundColor: '#F43F5E',
   },
   progressLab: {
     flexDirection: 'row',

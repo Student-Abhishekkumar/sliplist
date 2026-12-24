@@ -19,7 +19,7 @@ export function BottomDock({ children, insetBottom = true }: BottomDockProps) {
   const paddingBottom = insetBottom ? Math.max(insets.bottom, spacing.md) + spacing.sm : spacing.md;
 
   return (
-    <GlassSurface intensity={50} tintColor="rgba(255, 253, 248, 0.72)" style={[styles.dock, { paddingBottom }]}>
+    <GlassSurface intensity={50} tintColor="rgba(255, 255, 255, 0.82)" style={[styles.dock, { paddingBottom }]}>
       <View style={styles.inner}>{children}</View>
     </GlassSurface>
   );
