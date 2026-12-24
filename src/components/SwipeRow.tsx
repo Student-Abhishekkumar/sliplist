@@ -109,16 +109,32 @@ export function SwipeRow({
     [translateX],
   );
 
+  // Actions stay fully invisible at rest (even if the card briefly
+  // shrinks/translucency-shifts while pressed) and fade in only once a
+  // real horizontal drag starts.
+  const rightActionOpacity = translateX.interpolate({
+    inputRange: [0, 24],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+  const leftActionOpacity = translateX.interpolate({
+    inputRange: [0, -24],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+
   return (
     <View style={styles.row}>
       {/* Background layer below the card: same size and corner radius.
           Left half = right-swipe colour, right half = left-swipe colour.
           The card physically uncovers whichever side it slides away from;
           the clipped container keeps the revealed corners rounded exactly
-          like the card's. No icons or labels anywhere. */}
+          like the card's. Icons/labels fade in with the drag only. */}
       <View pointerEvents="none" style={styles.bgLayer}>
         {onSwipeRight ? (
-          <View style={[styles.bgHalf, styles.bgRightAction, styles.bgActionLeft]}>
+          <Animated.View
+            style={[styles.bgHalf, styles.bgRightAction, styles.bgActionLeft, { opacity: rightActionOpacity }]}
+          >
             <View style={styles.iconCircle}>
               <Ionicons name={rightIcon} size={22} color={colors.success} />
             </View>
@@ -127,10 +143,12 @@ export function SwipeRow({
                 <Text style={styles.actionLabel}>{rightLabel}</Text>
               </View>
             ) : null}
-          </View>
+          </Animated.View>
         ) : null}
         {onSwipeLeft ? (
-          <View style={[styles.bgHalf, styles.bgLeftAction, styles.bgActionRight]}>
+          <Animated.View
+            style={[styles.bgHalf, styles.bgLeftAction, styles.bgActionRight, { opacity: leftActionOpacity }]}
+          >
             <View style={styles.iconCircle}>
               <Ionicons name={leftIcon} size={20} color={colors.danger} />
             </View>
@@ -139,7 +157,7 @@ export function SwipeRow({
                 <Text style={styles.actionLabel}>{leftLabel}</Text>
               </View>
             ) : null}
-          </View>
+          </Animated.View>
         ) : null}
       </View>
       <Animated.View

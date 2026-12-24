@@ -1360,8 +1360,9 @@ const styles = StyleSheet.create({
     height: spacing.md,
   },
   itemCard: {
-    padding: spacing.md + 2,
-    gap: spacing.md,
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: spacing.sm + 2,
+    gap: spacing.sm,
   },
   itemCardBought: {
     borderColor: colors.border,
@@ -1374,8 +1375,8 @@ const styles = StyleSheet.create({
   },
   tickButton: {
     flexShrink: 0,
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     borderRadius: radius.pill,
     borderWidth: 1.5,
     borderColor: colors.structureBorder,
@@ -1438,7 +1439,7 @@ const styles = StyleSheet.create({
   },
   priceBox: {
     flexShrink: 0,
-    minHeight: 48,
+    minHeight: 44,
     width: 112,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1464,7 +1465,7 @@ const styles = StyleSheet.create({
   priceInput: {
     flex: 1,
     minWidth: 0,
-    minHeight: 44,
+    minHeight: 40,
     paddingHorizontal: 3,
     paddingVertical: 0,
     color: colors.textPrimary,
@@ -1474,7 +1475,7 @@ const styles = StyleSheet.create({
   },
   priceMoreButton: {
     width: 28,
-    height: 44,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1489,7 +1490,7 @@ const styles = StyleSheet.create({
   },
   peopleRow: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
@@ -1525,7 +1526,7 @@ const styles = StyleSheet.create({
   },
   deleteButton: {
     flexShrink: 0,
-    minHeight: 48,
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

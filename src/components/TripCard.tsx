@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t, tCount } from '../i18n';
 import type { TripSummary } from '../repositories';
-import { colors, radius, shadows, spacing, states } from '../theme';
+import { colors, radius, shadows, spacing } from '../theme';
 import { formatDisplayDate, titleIncludesDate } from '../utils/date';
 import { formatPaise } from '../utils/money';
 
@@ -134,9 +134,9 @@ const styles = StyleSheet.create({
     ...shadows.card,
   },
   pressed: {
+    // Colour-only feedback: opacity/scale here would let the swipe
+    // background layer behind the card peek through while pressed.
     backgroundColor: colors.surfacePressed,
-    opacity: states.pressedOpacity,
-    transform: [{ scale: states.pressedScale }],
   },
   topRow: {
     flexDirection: 'row',
