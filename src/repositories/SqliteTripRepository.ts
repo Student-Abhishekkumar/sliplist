@@ -131,6 +131,9 @@ interface SlipCounterRow {
 interface TripSummaryRow extends TripRow {
   people_count: number;
   item_count: number;
+  picked_count: number;
+  group_count: number;
+  total_paise: number;
 }
 
 interface ItemWithTripRow extends ItemRow {
@@ -141,7 +144,13 @@ const SUMMARY_SELECT = `
   SELECT
     t.*,
     (SELECT COUNT(*) FROM people p WHERE p.trip_id = t.id) AS people_count,
-    (SELECT COUNT(*) FROM items i JOIN people p2 ON p2.id = i.person_id WHERE p2.trip_id = t.id) AS item_count
+    (SELECT COUNT(*) FROM items i JOIN people p2 ON p2.id = i.person_id WHERE p2.trip_id = t.id) AS item_count,
+    (SELECT COUNT(*) FROM purchase_groups g WHERE g.trip_id = t.id AND g.bought = 1) AS picked_count,
+    (SELECT COUNT(*) FROM purchase_groups g WHERE g.trip_id = t.id) AS group_count,
+    (
+      COALESCE((SELECT SUM(g.price_paise) FROM purchase_groups g WHERE g.trip_id = t.id), 0)
+      + t.extra_charges_paise
+    ) AS total_paise
   FROM trips t
 `;
 
@@ -202,6 +211,9 @@ function mapSummary(row: TripSummaryRow, peopleNames: string[]): TripSummary {
     peopleCount: row.people_count,
     itemCount: row.item_count,
     peopleNames,
+    pickedCount: row.picked_count,
+    groupCount: row.group_count,
+    totalPaise: row.total_paise,
   };
 }
 

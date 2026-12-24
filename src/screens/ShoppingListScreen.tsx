@@ -26,6 +26,7 @@ import { ParticipantsModal, type ParticipantCandidate } from '../components/Part
 import { PriceEntryModal } from '../components/PriceEntryModal';
 import { ContentContainer, Screen } from '../components/Screen';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { SwipeRow } from '../components/SwipeRow';
 import { VoiceListModal } from '../components/VoiceListModal';
 import type { Person } from '../db/models';
 import { useLanguage } from '../hooks/useLanguage';
@@ -426,6 +427,14 @@ function ShoppingItemCard({
     .join(' · ');
 
   return (
+    <SwipeRow
+      disabled={disabled}
+      onSwipeRight={onToggle}
+      rightLabel={bought ? t('shopping.undo') : t('common.done')}
+      rightIcon={bought ? 'arrow-undo-outline' : 'checkmark'}
+      onSwipeLeft={onDelete}
+      leftLabel={t('common.delete')}
+    >
     <Card style={[styles.itemCard, bought && styles.itemCardBought]}>
       <View style={styles.itemTopRow}>
         <Pressable
@@ -538,6 +547,7 @@ function ShoppingItemCard({
         </Pressable>
       </View>
     </Card>
+    </SwipeRow>
   );
 }
 
@@ -954,6 +964,8 @@ export function ShoppingListScreen({ navigation, route }: Props) {
           </Text>
         ) : null}
 
+        <Text style={styles.swipeHint}>{t('shopping.swipeHint')}</Text>
+
         {actionNotice ? (
           <View
             style={[
@@ -1216,6 +1228,14 @@ const styles = StyleSheet.create({
     color: colors.danger,
     fontSize: 13,
     lineHeight: 18,
+    marginLeft: spacing.xs,
+    marginTop: 2,
+  },
+  swipeHint: {
+    color: colors.textMuted,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
     marginLeft: spacing.xs,
     marginTop: 2,
   },

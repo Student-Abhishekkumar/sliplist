@@ -10,6 +10,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -24,10 +25,12 @@ import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { IconButton } from '../components/IconButton';
 import { Screen, ContentContainer } from '../components/Screen';
+import { SwipeRow } from '../components/SwipeRow';
 import { TripCard } from '../components/TripCard';
 import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
+import type { TripSummary } from '../repositories';
 import { useTripStore } from '../store/useTripStore';
 import { colors, layout, radius, shadows, spacing, states, sunsetGradientDeep, textStyles } from '../theme';
 import { formatDisplayDate, todayIso } from '../utils/date';
@@ -52,6 +55,8 @@ export function TripListScreen({ navigation }: Props) {
   const history = useTripStore((state) => state.history);
   const loadHistory = useTripStore((state) => state.loadHistory);
   const createMarketSlip = useTripStore((state) => state.createMarketSlip);
+  const deleteTrip = useTripStore((state) => state.deleteTrip);
+  const setTripStatus = useTripStore((state) => state.setTripStatus);
   const clearError = useTripStore((state) => state.clearError);
   const [creating, setCreating] = useState(false);
   const [fabOpen, setFabOpen] = useState(false);
@@ -158,6 +163,31 @@ export function TripListScreen({ navigation }: Props) {
   const plusIconStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${fabProgress.value * 45}deg` }],
   }));
+
+  // Swipe actions on slip cards: right = complete/reopen, left = delete
+  // (delete asks first, since it removes the slip and all its items).
+  const confirmDeleteTrip = useCallback(
+    (trip: TripSummary) => {
+      Alert.alert(t('trips.deleteSlipTitle'), t('trips.deleteSlipMessage'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => {
+            void deleteTrip(trip.id);
+          },
+        },
+      ]);
+    },
+    [deleteTrip],
+  );
+
+  const handleSwipeSlipRight = useCallback(
+    (trip: TripSummary) => {
+      void setTripStatus(trip.id, trip.status === 'open' ? 'completed' : 'open');
+    },
+    [setTripStatus],
+  );
 
   const showInitialLoader = loading && trips.length === 0;
   const { width } = useWindowDimensions();
@@ -342,14 +372,17 @@ export function TripListScreen({ navigation }: Props) {
       {/* Paste / Scan now live in the "+" FAB menu (bottom-right). */}
 
       {displayTrips.length > 0 ? (
-        <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>
-            {segment === 'open' ? t('trips.sectionTitle') : t('history.title')}
-          </Text>
-          <View style={styles.sectionCount}>
-            <Text style={styles.sectionCountText}>{displayTrips.length}</Text>
+        <>
+          <View style={styles.sectionRow}>
+            <Text style={styles.sectionTitle}>
+              {segment === 'open' ? t('trips.sectionTitle') : t('history.title')}
+            </Text>
+            <View style={styles.sectionCount}>
+              <Text style={styles.sectionCountText}>{displayTrips.length}</Text>
+            </View>
           </View>
-        </View>
+          <Text style={styles.swipeHint}>{t('trips.swipeHint')}</Text>
+        </>
       ) : null}
     </View>
   );
@@ -390,11 +423,20 @@ export function TripListScreen({ navigation }: Props) {
           columnWrapperStyle={numColumns > 1 ? styles.gridRow : undefined}
           renderItem={({ item }) => (
             <View style={[styles.gridItem, numColumns > 1 && styles.gridItemHalf]}>
-              <TripCard
-                trip={item}
-                showStatus
-                onPress={() => navigation.navigate('ShoppingList', { tripId: item.id })}
-              />
+              <SwipeRow
+                disabled={saving}
+                onSwipeRight={() => handleSwipeSlipRight(item)}
+                rightLabel={item.status === 'open' ? t('common.done') : t('tripDetail.reopen')}
+                rightIcon={item.status === 'open' ? 'checkmark' : 'arrow-undo-outline'}
+                onSwipeLeft={() => confirmDeleteTrip(item)}
+                leftLabel={t('common.delete')}
+              >
+                <TripCard
+                  trip={item}
+                  showStatus
+                  onPress={() => navigation.navigate('ShoppingList', { tripId: item.id })}
+                />
+              </SwipeRow>
             </View>
           )}
           ListHeaderComponent={listHeader}
@@ -804,6 +846,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
+  },
+  swipeHint: {
+    color: colors.textMuted,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '600',
   },
   gridRow: {
     gap: spacing.md,

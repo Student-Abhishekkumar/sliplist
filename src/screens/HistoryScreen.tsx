@@ -4,6 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -15,6 +16,7 @@ import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { IconButton } from '../components/IconButton';
 import { ContentContainer, Screen } from '../components/Screen';
+import { SwipeRow } from '../components/SwipeRow';
 import { TripCard } from '../components/TripCard';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { useLanguage } from '../hooks/useLanguage';
@@ -38,6 +40,8 @@ export function HistoryScreen({ navigation }: Props) {
   const loading = useTripStore((state) => state.historyLoading);
   const error = useTripStore((state) => state.error);
   const loadHistory = useTripStore((state) => state.loadHistory);
+  const deleteTrip = useTripStore((state) => state.deleteTrip);
+  const setTripStatus = useTripStore((state) => state.setTripStatus);
   const clearError = useTripStore((state) => state.clearError);
 
   useFocusEffect(
@@ -57,6 +61,23 @@ export function HistoryScreen({ navigation }: Props) {
       setRefreshing(false);
     }
   }, [loadHistory, debouncedQuery]);
+
+  // Swipe actions on slip cards: right = reopen, left = delete (with confirm).
+  const confirmDeleteTrip = useCallback(
+    (tripId: string) => {
+      Alert.alert(t('trips.deleteSlipTitle'), t('trips.deleteSlipMessage'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => {
+            void deleteTrip(tripId);
+          },
+        },
+      ]);
+    },
+    [deleteTrip],
+  );
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
@@ -110,10 +131,18 @@ export function HistoryScreen({ navigation }: Props) {
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => (
-            <TripCard
-              trip={item}
-              onPress={() => navigation.navigate('TripDetail', { tripId: item.id })}
-            />
+            <SwipeRow
+              onSwipeRight={() => void setTripStatus(item.id, 'open')}
+              rightLabel={t('tripDetail.reopen')}
+              rightIcon="arrow-undo-outline"
+              onSwipeLeft={() => confirmDeleteTrip(item.id)}
+              leftLabel={t('common.delete')}
+            >
+              <TripCard
+                trip={item}
+                onPress={() => navigation.navigate('TripDetail', { tripId: item.id })}
+              />
+            </SwipeRow>
           )}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           contentContainerStyle={[

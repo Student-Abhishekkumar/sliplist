@@ -17,6 +17,12 @@ export interface TripSummary extends Trip {
   peopleCount: number;
   itemCount: number;
   peopleNames: string[];
+  /** Merged shopping lines (purchase groups) picked up so far. */
+  pickedCount: number;
+  /** Total merged shopping lines (purchase groups). */
+  groupCount: number;
+  /** Item prices + extra charges, in paise. */
+  totalPaise: number;
 }
 
 export interface PersonWithItems extends Person {
