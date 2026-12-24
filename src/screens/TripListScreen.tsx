@@ -1,6 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -40,6 +45,8 @@ export function TripListScreen({ navigation }: Props) {
   const createMarketSlip = useTripStore((state) => state.createMarketSlip);
   const clearError = useTripStore((state) => state.clearError);
   const [creating, setCreating] = useState(false);
+  const [fabOpen, setFabOpen] = useState(false);
+  const fabProgress = useSharedValue(0);
   const header = useCollapsibleHeader();
 
   useFocusEffect(
@@ -69,6 +76,39 @@ export function TripListScreen({ navigation }: Props) {
       setCreating(false);
     }
   }, [creating, saving, createMarketSlip, navigation]);
+
+  const closeFab = useCallback(() => {
+    setFabOpen(false);
+    fabProgress.value = withSpring(0, { damping: 20, stiffness: 260 });
+  }, [fabProgress]);
+
+  const toggleFab = useCallback(() => {
+    setFabOpen((open) => {
+      const next = !open;
+      fabProgress.value = withSpring(next ? 1 : 0, { damping: 18, stiffness: 260 });
+      return next;
+    });
+  }, [fabProgress]);
+
+  // Staggered rise for the three menu options (New slip, Paste, Scan).
+  const fabOptionStyle = (offset: number) =>
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- compose via the two fixed hooks below
+    useAnimatedStyle(() => {
+      const raw = Math.min(1, Math.max(0, fabProgress.value * 1.45 - offset));
+      return {
+        opacity: raw,
+        transform: [
+          { translateY: (1 - raw) * 18 },
+          { scale: 0.8 + raw * 0.2 },
+        ],
+      };
+    });
+  const newSlipOptionStyle = fabOptionStyle(0.3);
+  const pasteOptionStyle = fabOptionStyle(0.15);
+  const scanOptionStyle = fabOptionStyle(0);
+  const plusIconStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${fabProgress.value * 45}deg` }],
+  }));
 
   const showInitialLoader = loading && trips.length === 0;
   const { width } = useWindowDimensions();
@@ -120,52 +160,7 @@ export function TripListScreen({ navigation }: Props) {
         </View>
       </View>
 
-      <View style={[styles.quickRow, isNarrow && styles.quickRowStack]}>
-        <Pressable
-          onPress={() => navigation.navigate('PasteList')}
-          accessibilityRole="button"
-          accessibilityLabel={t('trips.quickPaste')}
-          style={({ pressed }) => [
-            styles.quickCard,
-            isNarrow && styles.quickCardFull,
-            pressed && styles.quickCardPressed,
-          ]}
-        >
-          <View style={[styles.quickIcon, styles.quickIconPaste]}>
-            <Ionicons name="clipboard-outline" size={20} color={colors.accent} />
-          </View>
-          <View style={styles.quickText}>
-            <Text style={styles.quickTitle} numberOfLines={1}>
-              {t('trips.quickPaste')}
-            </Text>
-            <Text style={styles.quickHint} numberOfLines={2}>
-              {t('trips.quickPasteHint')}
-            </Text>
-          </View>
-        </Pressable>
-        <Pressable
-          onPress={() => navigation.navigate('ScanList')}
-          accessibilityRole="button"
-          accessibilityLabel={t('trips.quickScan')}
-          style={({ pressed }) => [
-            styles.quickCard,
-            isNarrow && styles.quickCardFull,
-            pressed && styles.quickCardPressed,
-          ]}
-        >
-          <View style={[styles.quickIcon, styles.quickIconScan]}>
-            <Ionicons name="scan-outline" size={20} color={colors.structure} />
-          </View>
-          <View style={styles.quickText}>
-            <Text style={styles.quickTitle} numberOfLines={1}>
-              {t('trips.quickScan')}
-            </Text>
-            <Text style={styles.quickHint} numberOfLines={2}>
-              {t('trips.quickScanHint')}
-            </Text>
-          </View>
-        </Pressable>
-      </View>
+      {/* Paste / Scan now live in the "+" FAB menu (bottom-right). */}
 
       {trips.length > 0 ? (
         <View style={styles.sectionRow}>
@@ -245,14 +240,101 @@ export function TripListScreen({ navigation }: Props) {
         />
       )}
 
-      {/* "+" stays at the bottom-right, just above the floating glass tab bar. */}
-      <View style={styles.fabWrap} pointerEvents="box-none">
+      {/* "+" stays at the bottom-right, just above the floating glass tab bar.
+          Tapping it expands a small menu: New slip, Paste list, Scan list. */}
+      {fabOpen ? (
         <Pressable
-          onPress={() => void goNew()}
-          disabled={creating || (saving && !creating)}
+          style={styles.fabBackdrop}
+          onPress={closeFab}
+          accessibilityLabel={t('common.close')}
+        />
+      ) : null}
+      <View style={styles.fabWrap} pointerEvents="box-none">
+        <Animated.View
+          pointerEvents={fabOpen ? 'auto' : 'none'}
+          style={[styles.fabOption, newSlipOptionStyle]}
+        >
+          <View style={styles.fabOptionLabel}>
+            <Text style={styles.fabOptionLabelText}>{t('trips.newTrip')}</Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              closeFab();
+              void goNew();
+            }}
+            disabled={creating || saving}
+            accessibilityRole="button"
+            accessibilityLabel={t('trips.newTrip')}
+            style={({ pressed }) => [styles.fabMini, pressed && styles.fabPressed]}
+          >
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#BE123C', '#F43F5E']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <Ionicons name="add" size={24} color={colors.onAccent} />
+          </Pressable>
+        </Animated.View>
+        <Animated.View
+          pointerEvents={fabOpen ? 'auto' : 'none'}
+          style={[styles.fabOption, pasteOptionStyle]}
+        >
+          <View style={styles.fabOptionLabel}>
+            <Text style={styles.fabOptionLabelText}>{t('trips.quickPaste')}</Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              closeFab();
+              navigation.navigate('PasteList');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t('trips.quickPaste')}
+            style={({ pressed }) => [styles.fabMini, pressed && styles.fabPressed]}
+          >
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#EA580C', '#FF8A3D']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <Ionicons name="clipboard-outline" size={22} color={colors.onAccent} />
+          </Pressable>
+        </Animated.View>
+        <Animated.View
+          pointerEvents={fabOpen ? 'auto' : 'none'}
+          style={[styles.fabOption, scanOptionStyle]}
+        >
+          <View style={styles.fabOptionLabel}>
+            <Text style={styles.fabOptionLabelText}>{t('trips.quickScan')}</Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              closeFab();
+              navigation.navigate('ScanList');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t('trips.quickScan')}
+            style={({ pressed }) => [styles.fabMini, pressed && styles.fabPressed]}
+          >
+            <LinearGradient
+              pointerEvents="none"
+              colors={['#FFB03A', '#FF6B35']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <Ionicons name="scan-outline" size={22} color={colors.onAccent} />
+          </Pressable>
+        </Animated.View>
+        <Pressable
+          onPress={toggleFab}
+          disabled={creating}
           accessibilityRole="button"
           accessibilityLabel={t('trips.newTrip')}
-          accessibilityState={{ disabled: creating || saving, busy: creating }}
+          accessibilityState={{ disabled: creating, expanded: fabOpen }}
           testID="home-new-slip"
           style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
         >
@@ -266,7 +348,9 @@ export function TripListScreen({ navigation }: Props) {
           {creating ? (
             <ActivityIndicator color={colors.onAccent} size="small" />
           ) : (
-            <Ionicons name="add" size={28} color={colors.onAccent} />
+            <Animated.View style={plusIconStyle}>
+              <Ionicons name="add" size={28} color={colors.onAccent} />
+            </Animated.View>
           )}
         </Pressable>
       </View>
@@ -477,11 +561,58 @@ const styles = StyleSheet.create({
     height: spacing.md,
   },
   fabWrap: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
+    zIndex: 10,
+  },
+  fabBackdrop: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(29, 18, 53, 0.18)',
+    zIndex: 5,
+  },
+  fabOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  fabOptionLabel: {
+    backgroundColor: 'rgba(255, 253, 248, 0.94)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.9)',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    shadowColor: colors.shadow,
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 5,
+  },
+  fabOptionLabelText: {
+    color: colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  fabMini: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.accent,
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 7,
   },
   fab: {
     width: 58,
