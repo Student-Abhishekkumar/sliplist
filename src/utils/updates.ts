@@ -1,4 +1,18 @@
+import {
+  cacheDirectory,
+  createDownloadResumable,
+  deleteAsync,
+  getInfoAsync,
+  makeDirectoryAsync,
+} from 'expo-file-system/legacy';
 import appConfig from '../../app.json';
+import {
+  canInstallUnknownApps,
+  installApkFile,
+  isNativeInstallerAvailable,
+  openInstallPermissionSettings,
+  sha256OfFile,
+} from '../native/packageInstaller';
 
 /**
  * Update checker backed by the public GitHub Releases feed for SlipList.
@@ -32,6 +46,12 @@ export interface ReleaseInfo {
   releaseUrl: string;
   /** Direct APK download URL when the release has an .apk asset. */
   apkUrl: string | null;
+  /** APK asset file name (used for the on-device download path). */
+  apkName: string | null;
+  /** SHA-256 hex digest from the GitHub asset metadata, when published. */
+  apkSha256: string | null;
+  /** APK size in bytes from the GitHub asset metadata, when present. */
+  apkSizeBytes: number | null;
   /** ISO timestamp from GitHub, when present. */
   publishedAt: string | null;
 }
@@ -105,11 +125,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+interface ApkAssetInfo {
+  url: string;
+  name: string;
+  sha256: string | null;
+  sizeBytes: number | null;
+}
+
+/** Parse an optional "sha256:<hex>" digest from GitHub asset metadata. */
+function parseAssetSha256(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const hex = value.trim().replace(/^sha256:/iu, '').toLowerCase();
+  return /^[0-9a-f]{64}$/u.test(hex) ? hex : null;
+}
+
 /**
  * Pick the Android APK asset from a GitHub release payload. Prefers the asset
  * whose name contains the release version, then any `.apk` asset.
  */
-function findApkUrl(payload: Record<string, unknown>, version: string): string | null {
+function findApkAsset(payload: Record<string, unknown>, version: string): ApkAssetInfo | null {
   const assets = payload.assets;
   if (!Array.isArray(assets)) return null;
   const apkAssets = assets.filter((asset): asset is Record<string, unknown> => {
@@ -126,9 +160,18 @@ function findApkUrl(payload: Record<string, unknown>, version: string): string |
         normalizedVersion !== '' &&
         String(asset.browser_download_url).toLowerCase().includes(normalizedVersion),
     ) ?? apkAssets[0];
-  return typeof preferred?.browser_download_url === 'string'
-    ? preferred.browser_download_url
-    : null;
+  const url = preferred?.browser_download_url;
+  if (typeof url !== 'string' || url === '') return null;
+  const name = preferred?.name;
+  return {
+    url,
+    name: typeof name === 'string' && name !== '' ? name : `SlipList-v${version}.apk`,
+    sha256: parseAssetSha256(preferred?.digest),
+    sizeBytes:
+      typeof preferred?.size === 'number' && Number.isFinite(preferred.size)
+        ? preferred.size
+        : null,
+  };
 }
 
 /** Turn a GitHub "latest release" JSON payload into ReleaseInfo, or null if unusable. */
@@ -144,12 +187,16 @@ export function extractReleaseInfo(payload: unknown): ReleaseInfo | null {
       ? payload.html_url.trim()
       : RELEASES_PAGE_URL;
 
+  const apkAsset = findApkAsset(payload, version);
   return {
     tag: rawTag,
     version,
     notes: typeof payload.body === 'string' ? payload.body.trim() : '',
     releaseUrl,
-    apkUrl: findApkUrl(payload, version),
+    apkUrl: apkAsset?.url ?? null,
+    apkName: apkAsset?.name ?? null,
+    apkSha256: apkAsset?.sha256 ?? null,
+    apkSizeBytes: apkAsset?.sizeBytes ?? null,
     publishedAt: typeof payload.published_at === 'string' ? payload.published_at : null,
   };
 }
@@ -206,5 +253,128 @@ export async function checkForUpdate(
     return { status: 'error', current, code: timedOut ? 'timeout' : 'network' };
   } finally {
     if (timer !== null) clearTimeout(timer);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* In-app download + install (no external browser/page is ever opened)       */
+/* -------------------------------------------------------------------------- */
+
+export type UpdateInstallErrorCode =
+  | 'no-apk'
+  | 'installer-unavailable'
+  | 'permission-required'
+  | 'checksum-mismatch'
+  | 'download-failed'
+  | 'install-failed';
+
+export class UpdateInstallError extends Error {
+  readonly code: UpdateInstallErrorCode;
+
+  constructor(code: UpdateInstallErrorCode, message: string) {
+    super(message);
+    this.name = 'UpdateInstallError';
+    this.code = code;
+  }
+}
+
+function sanitizeApkFileName(raw: string, version: string): string {
+  const cleaned = raw.replace(/[^A-Za-z0-9._-]/gu, '_');
+  return /\.apk$/iu.test(cleaned) && cleaned.length > 4
+    ? cleaned
+    : `SlipList-v${version}.apk`;
+}
+
+/**
+ * Download the release APK inside the app, verify its SHA-256 when the
+ * release publishes a digest, then hand it to Android's native installer
+ * (PackageInstaller session — the system confirmation screen, never a
+ * browser). Progress is reported as a 0..1 fraction.
+ */
+export async function downloadAndInstallUpdate(
+  release: ReleaseInfo,
+  onProgress?: (fraction: number) => void,
+): Promise<void> {
+  if (!release.apkUrl) {
+    throw new UpdateInstallError(
+      'no-apk',
+      'This release has no APK to install from inside the app.',
+    );
+  }
+  if (!isNativeInstallerAvailable()) {
+    throw new UpdateInstallError(
+      'installer-unavailable',
+      'In-app installing needs a device build of SlipList.',
+    );
+  }
+  if (!(await canInstallUnknownApps())) {
+    await openInstallPermissionSettings().catch(() => undefined);
+    throw new UpdateInstallError(
+      'permission-required',
+      "Allow 'Install unknown apps' for SlipList, then tap Update again.",
+    );
+  }
+
+  const baseDir = `${cacheDirectory ?? ''}updates/`;
+  await makeDirectoryAsync(baseDir, { intermediates: true }).catch(() => undefined);
+  const fileName = sanitizeApkFileName(release.apkName ?? '', release.version);
+  const destination = `${baseDir}${fileName}`;
+
+  const existing = await getInfoAsync(destination).catch(() => null);
+  if (existing?.exists) {
+    await deleteAsync(destination, { idempotent: true }).catch(() => undefined);
+  }
+
+  const resumable = createDownloadResumable(release.apkUrl, destination, {}, (progress) => {
+    if (progress.totalBytesWritten > 0) {
+      onProgress?.(
+        Math.min(1, progress.totalBytesWritten / progress.totalBytesExpectedToWrite),
+      );
+    }
+  });
+
+  let downloaded;
+  try {
+    downloaded = await resumable.downloadAsync();
+  } catch (error) {
+    throw new UpdateInstallError(
+      'download-failed',
+      error instanceof Error ? error.message : 'Download failed.',
+    );
+  }
+  const localUri = downloaded?.uri ?? destination;
+  const info = await getInfoAsync(localUri).catch(() => null);
+  if (!info?.exists || !('size' in info) || info.size === 0) {
+    throw new UpdateInstallError('download-failed', 'Downloaded APK is missing or empty.');
+  }
+
+  if (release.apkSha256) {
+    let actual: string;
+    try {
+      actual = await sha256OfFile(localUri);
+    } catch (error) {
+      throw new UpdateInstallError(
+        'download-failed',
+        error instanceof Error ? error.message : 'Checksum verification failed.',
+      );
+    }
+    if (actual.toLowerCase() !== release.apkSha256.toLowerCase()) {
+      await deleteAsync(localUri, { idempotent: true }).catch(() => undefined);
+      throw new UpdateInstallError(
+        'checksum-mismatch',
+        'Checksum verification failed — the downloaded file was deleted for safety.',
+      );
+    }
+  }
+
+  onProgress?.(1);
+  try {
+    await installApkFile(localUri);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Install failed.';
+    const code: UpdateInstallErrorCode = message.includes('Install unknown apps')
+      ? 'permission-required'
+      : 'install-failed';
+    throw new UpdateInstallError(code, message);
   }
 }

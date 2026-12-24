@@ -275,13 +275,22 @@ export const en = {
   'settings.aboutOffline': 'All slips, items, and prices are stored only on this device.',
   'settings.version': 'Version {version}',
   'settings.updatesTitle': 'App updates',
-  'settings.updatesHint': 'SlipList checks for a newer build when you open Settings. Nothing is uploaded.',
+  'settings.updatesHint': 'SlipList checks for a newer build when you open Settings. Updates download and install inside the app — no browser needed.',
   'settings.updatesCurrent': 'Installed build: version {version}',
   'settings.updatesCheck': 'Check for updates',
   'settings.updatesChecking': 'Checking for updates...',
   'settings.updatesLatest': 'You are already on the latest version.',
   'settings.updatesAvailable': 'Update available: version {version}',
   'settings.updatesDownload': 'Download update',
+  'settings.updatesInstall': 'Download & install',
+  'settings.updatesDownloading': 'Downloading update… {pct}%',
+  'settings.updatesInstallPermission':
+    "Allow 'Install unknown apps' for SlipList in Settings, then tap Download & install again.",
+  'settings.updatesInstallChecksum':
+    'Checksum verification failed — the download was deleted for safety. Try again.',
+  'settings.updatesInstallUnavailable':
+    'In-app installing needs a device build of SlipList.',
+  'settings.updatesInstallFailed': 'Update failed. Check your connection and try again.',
   'settings.updatesReleaseNotes': 'Open release page',
   'settings.updatesError': 'Could not check for updates. Check your internet connection and try again.',
   'settings.updatesNotFound': 'No update feed found yet. Updates will show here once a build is published.',

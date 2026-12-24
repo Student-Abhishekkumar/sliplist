@@ -97,8 +97,29 @@ describe('extractReleaseInfo', () => {
       releaseUrl: 'https://github.com/Student-Abhishekkumar/sliplist/releases/tag/v1.2.0',
       apkUrl:
         'https://github.com/Student-Abhishekkumar/sliplist/releases/download/v1.2.0/SlipList-v1.2.0.apk',
+      apkName: 'SlipList-v1.2.0.apk',
+      apkSha256: null,
+      apkSizeBytes: null,
       publishedAt: '2026-12-22T10:00:00Z',
     });
+  });
+
+  it('reads the APK digest and size for in-app install verification', () => {
+    const hex64 = 'abcdef0123456789'.repeat(4);
+    const info = extractReleaseInfo(
+      fakePayload({
+        assets: [
+          {
+            name: 'SlipList-v1.2.0.apk',
+            browser_download_url: 'https://example.com/SlipList-v1.2.0.apk',
+            digest: `sha256:${hex64.toUpperCase()}`,
+            size: 48483055,
+          },
+        ],
+      }),
+    );
+    expect(info?.apkSha256).toBe(hex64);
+    expect(info?.apkSizeBytes).toBe(48483055);
   });
 
   it('prefers the APK asset matching the release version', () => {

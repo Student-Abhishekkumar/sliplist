@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
@@ -27,6 +27,8 @@ import {
 import {
   APP_VERSION,
   checkForUpdate,
+  downloadAndInstallUpdate,
+  UpdateInstallError,
   type ReleaseInfo,
   type UpdateCheckErrorCode,
 } from '../utils/updates';
@@ -80,6 +82,8 @@ export function SettingsScreen() {
   const [numberingNotice, setNumberingNotice] = useState<NumberingNotice>(null);
   const [numberingError, setNumberingError] = useState<string | null>(null);
   const [updateState, setUpdateState] = useState<UpdateState>({ status: 'idle' });
+  const [installProgress, setInstallProgress] = useState<number | null>(null);
+  const [installError, setInstallError] = useState<string | null>(null);
   const checkingRef = useRef(false);
   const mountedRef = useRef(true);
   const lastAutoCheckAtRef = useRef(0);
@@ -112,12 +116,36 @@ export function SettingsScreen() {
     void runUpdateCheck();
   }, [runUpdateCheck]);
 
-  const openUpdateLink = useCallback((url: string) => {
-    void Linking.openURL(url).catch((error) => {
-      logWarning('updates.open', error);
-      Alert.alert(t('settings.updatesTitle'), t('settings.updatesOpenError'));
-    });
-  }, []);
+  const handleInstallUpdate = useCallback(async (release: ReleaseInfo) => {
+    if (installProgress !== null) return;
+    setInstallError(null);
+    setInstallProgress(0);
+    try {
+      // Downloads, verifies SHA-256 (when published) and opens Android's
+      // native installer — nothing leaves the app for a browser page.
+      await downloadAndInstallUpdate(release, (fraction) => {
+        if (mountedRef.current) setInstallProgress(fraction);
+      });
+    } catch (error) {
+      logWarning('updates.install', error);
+      if (!mountedRef.current) return;
+      if (error instanceof UpdateInstallError) {
+        setInstallError(
+          error.code === 'permission-required'
+            ? t('settings.updatesInstallPermission')
+            : error.code === 'checksum-mismatch'
+              ? t('settings.updatesInstallChecksum')
+              : error.code === 'installer-unavailable'
+                ? t('settings.updatesInstallUnavailable')
+                : t('settings.updatesInstallFailed'),
+        );
+      } else {
+        setInstallError(t('settings.updatesInstallFailed'));
+      }
+    } finally {
+      if (mountedRef.current) setInstallProgress(null);
+    }
+  }, [installProgress]);
 
   useFocusEffect(
     useCallback(() => {
@@ -468,18 +496,33 @@ export function SettingsScreen() {
                   </Text>
                 ) : null}
                 <Button
-                  label={t('settings.updatesDownload')}
-                  icon="download-outline"
-                  onPress={() =>
-                    openUpdateLink(updateState.release.apkUrl ?? updateState.release.releaseUrl)
+                  label={
+                    installProgress !== null
+                      ? t('settings.updatesDownloading', {
+                          pct: Math.round(installProgress * 100),
+                        })
+                      : t('settings.updatesInstall')
                   }
+                  icon="download-outline"
+                  loading={installProgress !== null}
+                  disabled={installProgress !== null}
+                  onPress={() => void handleInstallUpdate(updateState.release)}
                 />
-                <Button
-                  label={t('settings.updatesReleaseNotes')}
-                  variant="secondary"
-                  icon="open-outline"
-                  onPress={() => openUpdateLink(updateState.release.releaseUrl)}
-                />
+                {installProgress !== null ? (
+                  <View style={styles.updateProgressTrack}>
+                    <View
+                      style={[
+                        styles.updateProgressFill,
+                        { width: `${Math.round(installProgress * 100)}%` },
+                      ]}
+                    />
+                  </View>
+                ) : null}
+                {installError ? (
+                  <Text style={styles.error} accessibilityLiveRegion="polite">
+                    {installError}
+                  </Text>
+                ) : null}
               </View>
             ) : null}
 
@@ -616,6 +659,17 @@ const styles = StyleSheet.create({
   },
   updateNotes: {
     ...textStyles.secondary,
+  },
+  updateProgressTrack: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
+  updateProgressFill: {
+    height: '100%',
+    borderRadius: 4,
+    backgroundColor: colors.accent,
   },
   success: {
     color: colors.success,

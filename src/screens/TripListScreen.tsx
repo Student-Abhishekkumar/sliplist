@@ -7,7 +7,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -30,6 +30,12 @@ import type { TripsStackParamList } from '../navigation/types';
 import { useTripStore } from '../store/useTripStore';
 import { colors, layout, radius, shadows, spacing, states, sunsetGradientDeep, textStyles } from '../theme';
 import { formatDisplayDate, todayIso } from '../utils/date';
+import {
+  checkForUpdate,
+  downloadAndInstallUpdate,
+  UpdateInstallError,
+  type ReleaseInfo,
+} from '../utils/updates';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'TripList'>;
 
@@ -46,6 +52,11 @@ export function TripListScreen({ navigation }: Props) {
   const clearError = useTripStore((state) => state.clearError);
   const [creating, setCreating] = useState(false);
   const [fabOpen, setFabOpen] = useState(false);
+  const [availableRelease, setAvailableRelease] = useState<ReleaseInfo | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState<number | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const updateCheckedRef = useRef(false);
   const fabProgress = useSharedValue(0);
   const header = useCollapsibleHeader();
 
@@ -54,6 +65,38 @@ export function TripListScreen({ navigation }: Props) {
       void loadTrips();
     }, [loadTrips]),
   );
+
+  // Silent in-app update check once per launch: the banner below downloads
+  // and installs inside the app — no browser or external page is opened.
+  useEffect(() => {
+    if (updateCheckedRef.current) return;
+    updateCheckedRef.current = true;
+    void checkForUpdate()
+      .then((result) => {
+        if (result.status === 'update') setAvailableRelease(result.release);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const handleHomeUpdate = useCallback(async () => {
+    const release = availableRelease;
+    if (!release || updateProgress !== null) return;
+    setUpdateError(null);
+    setUpdateProgress(0);
+    try {
+      await downloadAndInstallUpdate(release, (fraction) => setUpdateProgress(fraction));
+    } catch (error) {
+      setUpdateError(
+        error instanceof UpdateInstallError && error.code === 'permission-required'
+          ? t('settings.updatesInstallPermission')
+          : error instanceof UpdateInstallError && error.code === 'checksum-mismatch'
+            ? t('settings.updatesInstallChecksum')
+            : t('settings.updatesInstallFailed'),
+      );
+    } finally {
+      setUpdateProgress(null);
+    }
+  }, [availableRelease, updateProgress]);
 
   // One tap creates today's slip with a default "Me" person and opens it
   // ready for typing items. The slip can be renamed inside.
@@ -160,6 +203,53 @@ export function TripListScreen({ navigation }: Props) {
         </View>
       </View>
 
+      {availableRelease && !updateDismissed ? (
+        <View style={styles.updateBanner}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={[...sunsetGradientDeep]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.updateBannerText}>
+            <Text style={styles.updateBannerTitle}>
+              {t('settings.updatesAvailable', { version: availableRelease.version })}
+            </Text>
+            {updateProgress !== null ? (
+              <Text style={styles.updateBannerSub}>
+                {t('settings.updatesDownloading', {
+                  pct: Math.round(updateProgress * 100),
+                })}
+              </Text>
+            ) : updateError ? (
+              <Text style={styles.updateBannerSub}>{updateError}</Text>
+            ) : null}
+          </View>
+          <Pressable
+            onPress={() => void handleHomeUpdate()}
+            disabled={updateProgress !== null}
+            accessibilityRole="button"
+            accessibilityLabel={t('settings.updatesInstall')}
+            style={styles.updateBannerBtn}
+          >
+            <Text style={styles.updateBannerBtnText}>
+              {updateProgress !== null
+                ? `${Math.round(updateProgress * 100)}%`
+                : t('settings.updatesInstall')}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setUpdateDismissed(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.cancel')}
+            style={styles.updateBannerLater}
+          >
+            <Text style={styles.updateBannerLaterText}>{t('common.cancel')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       {/* Paste / Scan now live in the "+" FAB menu (bottom-right). */}
 
       {trips.length > 0 ? (
@@ -201,6 +291,7 @@ export function TripListScreen({ navigation }: Props) {
         </View>
       ) : (
         <FlatList
+          style={styles.listFlex}
           key={`trips-${numColumns}`}
           data={trips}
           keyExtractor={(item) => item.id}
@@ -368,13 +459,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  listFlex: {
+    flex: 1,
+  },
   listContent: {
     width: '100%',
     maxWidth: layout.maxContentWidth,
     alignSelf: 'center',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xs,
-    paddingBottom: spacing.xxl,
+    paddingBottom: spacing.xxl + 84,
   },
   headerBlock: {
     gap: spacing.md,
@@ -560,7 +654,56 @@ const styles = StyleSheet.create({
   separator: {
     height: spacing.md,
   },
+  updateBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    overflow: 'hidden',
+  },
+  updateBannerText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  updateBannerTitle: {
+    color: colors.onAccent,
+    fontSize: 13.5,
+    lineHeight: 18,
+    fontWeight: '800',
+  },
+  updateBannerSub: {
+    color: 'rgba(255, 255, 255, 0.88)',
+    fontSize: 11.5,
+    lineHeight: 15,
+    fontWeight: '600',
+  },
+  updateBannerBtn: {
+    backgroundColor: colors.onAccent,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  updateBannerBtnText: {
+    color: colors.accent,
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  updateBannerLater: {
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.sm,
+  },
+  updateBannerLaterText: {
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
   fabWrap: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
     flexDirection: 'column',
     alignItems: 'flex-end',
     gap: spacing.sm,
