@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, layout, shadows, spacing } from '../theme';
+import { layout, spacing } from '../theme';
+import { GlassSurface } from './GlassSurface';
 
 interface BottomDockProps {
   children: ReactNode;
@@ -18,20 +19,22 @@ export function BottomDock({ children, insetBottom = true }: BottomDockProps) {
   const paddingBottom = insetBottom ? Math.max(insets.bottom, spacing.md) + spacing.sm : spacing.md;
 
   return (
-    <View style={[styles.dock, { paddingBottom }]}>
+    <GlassSurface intensity={50} tintColor="rgba(255, 253, 248, 0.72)" style={[styles.dock, { paddingBottom }]}>
       <View style={styles.inner}>{children}</View>
-    </View>
+    </GlassSurface>
   );
 }
 
 const styles = StyleSheet.create({
   dock: {
-    backgroundColor: colors.surface,
     borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
+    borderTopColor: 'rgba(255, 255, 255, 0.7)',
+    borderLeftWidth: 0,
+    borderRightWidth: 0,
+    borderBottomWidth: 0,
+    borderRadius: 0,
     paddingTop: spacing.md,
     paddingHorizontal: spacing.lg,
-    ...shadows.dock,
   },
   inner: {
     width: '100%',

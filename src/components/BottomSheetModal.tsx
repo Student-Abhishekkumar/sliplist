@@ -1,3 +1,4 @@
+import { BlurView } from 'expo-blur';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
@@ -59,6 +60,13 @@ export function BottomSheetModal({
           style={[styles.sheet, sheetStyle, { paddingBottom: sheetBottom }]}
           accessibilityViewIsModal
         >
+          <BlurView
+            pointerEvents="none"
+            intensity={60}
+            tint="light"
+            blurMethod="dimezisBlurViewSdk31Plus"
+            style={styles.sheetBlur}
+          />
           <View style={styles.sheetHandle} />
           <View style={styles.headerRow}>
             <View style={styles.headerText}>
@@ -97,14 +105,23 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: layout.maxContentWidth,
     alignSelf: 'center',
-    backgroundColor: colors.backgroundElevated,
+    backgroundColor: 'rgba(255, 253, 248, 0.82)',
     borderTopLeftRadius: radius.xxl,
     borderTopRightRadius: radius.xxl,
     borderTopWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: 'rgba(255, 255, 255, 0.85)',
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     ...shadows.sheet,
+  },
+  sheetBlur: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
   },
   sheetHandle: {
     width: 40,

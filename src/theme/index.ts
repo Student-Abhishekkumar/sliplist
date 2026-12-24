@@ -4,51 +4,58 @@ import { Platform, StyleSheet } from 'react-native';
 export { receiptColors } from './receipt';
 
 /**
- * SlipList palette: warm cream paper, clean white cards with soft hairline
- * borders, berry action ink and violet structure accents. Pink is reserved for
- * primary actions, selection and focus; violet carries secondary controls and
- * metadata. All text pairs below meet WCAG AA (4.5:1) on their surfaces.
+ * SlipList palette (Sunset Pop): warm cream paper, soft white glass surfaces,
+ * deep rose primary ink and burnt-orange structure accents. Rose is reserved
+ * for primary actions, selection and focus; orange carries secondary controls
+ * and metadata. Coral/rose/amber gradients are used only for heroes, primary
+ * buttons and the floating glass tab highlight. All text pairs meet WCAG AA
+ * (4.5:1) on their surfaces. Print/receipt colours live in `receipt.ts`.
  */
 export const colors = {
-  background: '#FBF8F5',
-  backgroundElevated: '#FFFFFF',
-  surface: '#FFFFFF',
-  surfaceHigh: '#F6F1FA',
-  surfacePressed: '#ECE4F7',
-  border: '#E9E1F2',
-  borderSubtle: '#EFE9F6',
-  divider: '#F0EAF5',
+  background: '#FFF6EC',
+  backgroundElevated: '#FFFDF8',
+  surface: '#FFFDF8',
+  surfaceHigh: '#FFEFE0',
+  surfacePressed: '#FFE3D3',
+  border: '#F3DFCE',
+  borderSubtle: '#F7EADB',
+  divider: '#F9EEDF',
 
-  accent: '#CC1F5A',
-  accentPressed: '#A81447',
-  accentMuted: 'rgba(204, 31, 90, 0.08)',
-  accentBorder: 'rgba(204, 31, 90, 0.28)',
+  accent: '#BE123C',
+  accentPressed: '#9F1239',
+  accentMuted: 'rgba(190, 18, 60, 0.08)',
+  accentBorder: 'rgba(190, 18, 60, 0.28)',
   onAccent: '#FFFFFF',
 
-  structure: '#5B4BD6',
-  structureMuted: 'rgba(91, 75, 214, 0.08)',
-  structureBorder: 'rgba(91, 75, 214, 0.28)',
+  structure: '#C2410C',
+  structureMuted: 'rgba(194, 65, 12, 0.08)',
+  structureBorder: 'rgba(194, 65, 12, 0.28)',
 
-  textPrimary: '#211B35',
+  textPrimary: '#1D1235',
   textSecondary: '#564E70',
-  textMuted: '#6E6686',
+  textMuted: '#6E5F74',
   textDisabled: '#B3ABC6',
 
   danger: '#D92D4B',
   dangerMuted: 'rgba(217, 45, 75, 0.08)',
   dangerBorder: 'rgba(217, 45, 75, 0.28)',
-  success: '#0B7A6B',
-  successMuted: 'rgba(11, 122, 107, 0.08)',
-  successBorder: 'rgba(11, 122, 107, 0.28)',
-  warning: '#9A5B00',
-  warningMuted: 'rgba(154, 91, 0, 0.10)',
-  warningBorder: 'rgba(154, 91, 0, 0.28)',
+  success: '#14663F',
+  successMuted: 'rgba(20, 102, 63, 0.08)',
+  successBorder: 'rgba(20, 102, 63, 0.28)',
+  warning: '#8A5A00',
+  warningMuted: 'rgba(138, 90, 0, 0.10)',
+  warningBorder: 'rgba(138, 90, 0, 0.28)',
 
-  overlay: 'rgba(33, 27, 53, 0.62)',
-  scrim: 'rgba(33, 27, 53, 0.42)',
-  shadow: '#2B1F5C',
+  overlay: 'rgba(29, 18, 53, 0.62)',
+  scrim: 'rgba(29, 18, 53, 0.42)',
+  shadow: '#7C2D12',
   transparent: 'transparent',
 } as const;
+
+/** Sunset Pop gradient stops (coral → rose → amber) for heroes and primary actions. */
+export const sunsetGradient = ['#FF6B35', '#F43F5E', '#FFB03A'] as const;
+/** Deep stops where white text must stay readable (gradient start / solid pills). */
+export const sunsetGradientDeep = ['#BE123C', '#F43F5E', '#FF8A3D'] as const;
 
 /**
  * Interaction-state tokens shared by Button, Chip, IconButton, ToggleRow and
@@ -65,23 +72,23 @@ export const states = {
 
 /** Soft paper accents (highlight tint, rules, margin, tape). */
 export const notebook = {
-  rule: 'rgba(91, 75, 214, 0.08)',
-  marginRule: 'rgba(204, 31, 90, 0.24)',
-  highlight: '#FFE9F0',
-  tape: '#FFD6E4',
+  rule: 'rgba(190, 18, 60, 0.08)',
+  marginRule: 'rgba(190, 18, 60, 0.24)',
+  highlight: '#FFE4E6',
+  tape: '#FFD6C2',
 } as const;
 
 /** Soft backdrop glow palette (kept under the legacy `anime` export name). */
 export const anime = {
-  ink: '#211B35',
-  pink: '#E63E77',
-  violet: '#5B4BD6',
-  sky: '#5AB8F5',
+  ink: '#1D1235',
+  pink: '#F43F5E',
+  violet: '#FF6B35',
+  sky: '#FFB03A',
   lemon: '#FFD66B',
   blush: '#FFB7D5',
-  skyGlow: 'rgba(90, 184, 245, 0.12)',
-  blushGlow: 'rgba(255, 183, 213, 0.16)',
-  sparkle: 'rgba(255, 214, 107, 0.80)',
+  skyGlow: 'rgba(255, 176, 58, 0.12)',
+  blushGlow: 'rgba(244, 63, 94, 0.14)',
+  sparkle: 'rgba(255, 138, 61, 0.80)',
 } as const;
 
 /** Soft elevation presets (cards float gently instead of hard offset blocks). */

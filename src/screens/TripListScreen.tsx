@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useMemo, useState } from 'react';
@@ -12,8 +13,6 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { BottomDock } from '../components/BottomDock';
-import { Button } from '../components/Button';
 import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
@@ -24,7 +23,7 @@ import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import type { TripsStackParamList } from '../navigation/types';
 import { useTripStore } from '../store/useTripStore';
-import { colors, layout, radius, shadows, spacing, states, textStyles } from '../theme';
+import { colors, layout, radius, shadows, spacing, states, sunsetGradientDeep, textStyles } from '../theme';
 import { formatDisplayDate, todayIso } from '../utils/date';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'TripList'>;
@@ -87,6 +86,13 @@ export function TripListScreen({ navigation }: Props) {
   const listHeader = (
     <View style={styles.headerBlock}>
       <View style={styles.hero}>
+        <LinearGradient
+          pointerEvents="none"
+          colors={[...sunsetGradientDeep]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
         <View pointerEvents="none" style={styles.heroOrbLarge} />
         <View pointerEvents="none" style={styles.heroOrbSmall} />
         <Text style={styles.heroEyebrow}>{t('app.name')}</Text>
@@ -239,16 +245,31 @@ export function TripListScreen({ navigation }: Props) {
         />
       )}
 
-      <BottomDock insetBottom={false}>
-        <Button
-          label={t('trips.newTrip')}
-          icon="add"
+      {/* "+" stays at the bottom-right, just above the floating glass tab bar. */}
+      <View style={styles.fabWrap} pointerEvents="box-none">
+        <Pressable
           onPress={() => void goNew()}
-          loading={creating}
-          disabled={saving && !creating}
+          disabled={creating || (saving && !creating)}
+          accessibilityRole="button"
+          accessibilityLabel={t('trips.newTrip')}
+          accessibilityState={{ disabled: creating || saving, busy: creating }}
           testID="home-new-slip"
-        />
-      </BottomDock>
+          style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+        >
+          <LinearGradient
+            pointerEvents="none"
+            colors={[...sunsetGradientDeep]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          {creating ? (
+            <ActivityIndicator color={colors.onAccent} size="small" />
+          ) : (
+            <Ionicons name="add" size={28} color={colors.onAccent} />
+          )}
+        </Pressable>
+      </View>
     </Screen>
   );
 }
@@ -276,7 +297,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   hero: {
-    backgroundColor: colors.accent,
     borderRadius: radius.xl,
     padding: spacing.xl,
     gap: spacing.xs,
@@ -455,5 +475,29 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: spacing.md,
+  },
+  fabWrap: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+  },
+  fab: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.accent,
+    shadowOpacity: 0.32,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 7 },
+    elevation: 8,
+  },
+  fabPressed: {
+    opacity: states.pressedOpacity,
+    transform: [{ scale: states.pressedScale }],
   },
 });

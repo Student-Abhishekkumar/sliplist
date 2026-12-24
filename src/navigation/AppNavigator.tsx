@@ -1,11 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
-import { getFocusedRouteNameFromRoute, NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLanguage } from '../hooks/useLanguage';
 import { t } from '../i18n';
 import { HistoryScreen } from '../screens/HistoryScreen';
+import { GlassTabBar } from '../components/GlassTabBar';
 import { ExtraChargesScreen } from '../screens/ExtraChargesScreen';
 import { ExtraFormScreen } from '../screens/ExtraFormScreen';
 import { ItemFormScreen } from '../screens/ItemFormScreen';
@@ -20,7 +19,7 @@ import { SplitPreviewScreen } from '../screens/SplitPreviewScreen';
 import { TripDetailScreen } from '../screens/TripDetailScreen';
 import { TripFormScreen } from '../screens/TripFormScreen';
 import { TripListScreen } from '../screens/TripListScreen';
-import { colors, navigationTheme, spacing } from '../theme';
+import { colors, navigationTheme } from '../theme';
 import type { MainTabParamList, SettingsStackParamList, TripsStackParamList } from './types';
 
 const TripsStack = createNativeStackNavigator<TripsStackParamList>();
@@ -62,62 +61,24 @@ function SettingsNavigator() {
   );
 }
 
-/** Root: bottom tabs, with the tab bar hidden on nested trip screens. */
+/** Root: floating glass tabs (click + drag), hidden on nested trip screens. */
 export function AppNavigator() {
   useLanguage();
-  const insets = useSafeAreaInsets();
-
-  const bottomInset = Math.max(insets.bottom, spacing.sm);
-  const tabBarStyle = {
-    backgroundColor: colors.surface,
-    borderTopColor: colors.borderSubtle,
-    borderTopWidth: 1,
-    height: 66 + bottomInset,
-    paddingTop: 6,
-    paddingBottom: bottomInset,
-    shadowColor: colors.shadow,
-    shadowOpacity: 0.05,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 8,
-  };
 
   return (
     <NavigationContainer theme={navigationTheme}>
       <Tabs.Navigator
-        screenOptions={({ route }) => ({
+        tabBar={(props) => <GlassTabBar {...props} />}
+        screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor: colors.accent,
-          tabBarInactiveTintColor: colors.textMuted,
-          tabBarStyle,
-          tabBarItemStyle: { borderRadius: 16, marginVertical: 4, marginHorizontal: 6 },
-          tabBarActiveBackgroundColor: colors.accentMuted,
-          tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
           tabBarHideOnKeyboard: true,
           animation: 'fade',
-          tabBarIcon: ({ focused, color, size }) => {
-            const isTrips = route.name === 'TripsTab';
-            const name = isTrips
-              ? focused
-                ? 'receipt'
-                : 'receipt-outline'
-              : focused
-                ? 'settings'
-                : 'settings-outline';
-            return <Ionicons name={name} size={size} color={color} />;
-          },
-        })}
+        }}
       >
         <Tabs.Screen
           name="TripsTab"
           component={TripsNavigator}
-          options={({ route }) => {
-            const routeName = getFocusedRouteNameFromRoute(route) ?? 'TripList';
-            return {
-              title: t('tabs.trips'),
-              tabBarStyle: routeName === 'TripList' ? tabBarStyle : { display: 'none' as const },
-            };
-          }}
+          options={{ title: t('tabs.trips') }}
         />
         <Tabs.Screen
           name="SettingsTab"

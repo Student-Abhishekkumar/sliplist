@@ -1,5 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useBootstrap } from './src/hooks/useBootstrap';
 import { AppNavigator } from './src/navigation/AppNavigator';
@@ -14,16 +15,18 @@ export default function App() {
   const { status, detail, retry } = useBootstrap();
 
   return (
-    <SafeAreaProvider>
-      <View style={styles.root}>
-        <StatusBar style="dark" />
-        {status === 'ready' ? (
-          <AppNavigator />
-        ) : (
-          <BootstrapScreen status={status} detail={detail} onRetry={retry} />
-        )}
-      </View>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <View style={styles.root}>
+          <StatusBar style="dark" />
+          {status === 'ready' ? (
+            <AppNavigator />
+          ) : (
+            <BootstrapScreen status={status} detail={detail} onRetry={retry} />
+          )}
+        </View>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

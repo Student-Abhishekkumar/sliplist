@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t, tCount } from '../i18n';
 import type { TripSummary } from '../repositories';
-import { colors, radius, shadows, spacing, states, textStyles } from '../theme';
+import { colors, radius, shadows, spacing, states, sunsetGradient, textStyles } from '../theme';
 import { formatDisplayDate, titleIncludesDate } from '../utils/date';
 import { Badge } from './Badge';
 
@@ -12,12 +13,15 @@ interface TripCardProps {
   showStatus?: boolean;
 }
 
+const AVATAR_COLORS = [colors.accent, colors.structure, colors.success, '#B45309'];
+
 /** Trip summary card used in the active list and history. */
 export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
   const isOpen = trip.status === 'open';
   const peoplePreview = trip.peopleNames.join(' · ');
   const dateLabel = formatDisplayDate(trip.date);
   const showDateMeta = !titleIncludesDate(trip.title, trip.date);
+  const avatarPeople = trip.peopleNames.slice(0, 3);
 
   return (
     <Pressable
@@ -28,6 +32,13 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
       }
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
+      <LinearGradient
+        pointerEvents="none"
+        colors={[...sunsetGradient]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 1 }}
+        style={styles.accentBar}
+      />
       <View style={styles.body}>
         <View style={styles.titleRow}>
           <View style={styles.titleWrap}>
@@ -69,9 +80,27 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
         </View>
 
         {peoplePreview.length > 0 ? (
-          <Text style={styles.people} numberOfLines={1}>
-            {peoplePreview}
-          </Text>
+          <View style={styles.peopleRow}>
+            <View style={styles.avatarStack}>
+              {avatarPeople.map((personName, index) => (
+                <View
+                  key={`${personName}-${index}`}
+                  style={[
+                    styles.avatar,
+                    index === 0 && styles.avatarFirst,
+                    { backgroundColor: AVATAR_COLORS[index % AVATAR_COLORS.length] },
+                  ]}
+                >
+                  <Text style={styles.avatarText}>
+                    {(personName.trim()[0] ?? '?').toUpperCase()}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.people} numberOfLines={1}>
+              {peoplePreview}
+            </Text>
+          </View>
         ) : null}
       </View>
       <View style={styles.chevron}>
@@ -83,15 +112,24 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: 'rgba(255, 253, 248, 0.85)',
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
     padding: spacing.lg,
+    paddingLeft: spacing.xl + spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+    overflow: 'hidden',
     ...shadows.card,
+  },
+  accentBar: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 5,
   },
   pressed: {
     backgroundColor: colors.surfaceHigh,
@@ -131,7 +169,8 @@ const styles = StyleSheet.create({
     columnGap: spacing.md,
     rowGap: 2,
     borderTopWidth: 1,
-    borderTopColor: colors.divider,
+    borderStyle: 'dashed',
+    borderTopColor: colors.border,
     paddingTop: spacing.sm,
     marginTop: 2,
   },
@@ -149,10 +188,40 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
+  peopleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minWidth: 0,
+  },
+  avatarStack: {
+    flexDirection: 'row',
+    flexShrink: 0,
+  },
+  avatar: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -7,
+    borderWidth: 2,
+    borderColor: 'rgba(255, 253, 248, 0.95)',
+  },
+  avatarFirst: {
+    marginLeft: 0,
+  },
+  avatarText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
   people: {
     ...textStyles.caption,
     color: colors.textSecondary,
     lineHeight: 17,
+    flexShrink: 1,
+    minWidth: 0,
   },
   chevron: {
     flexShrink: 0,

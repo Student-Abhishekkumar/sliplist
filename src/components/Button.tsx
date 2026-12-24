@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, shadows, spacing, states } from '../theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, radius, shadows, spacing, states, sunsetGradientDeep } from '../theme';
 import type { IoniconName } from './IconButton';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -64,6 +65,15 @@ export function Button({
         style,
       ]}
     >
+      {variant === 'primary' ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[...sunsetGradientDeep]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.gradientFill}
+        />
+      ) : null}
       {loading ? (
         <ActivityIndicator size="small" color={contentColor} />
       ) : icon ? (
@@ -89,7 +99,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   primary: {
-    backgroundColor: colors.accent,
+    // Background comes from the Sunset gradient layer rendered inside.
     shadowColor: colors.accent,
     shadowOpacity: 0.28,
     shadowRadius: 12,
@@ -133,5 +143,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.1,
     textAlign: 'center',
+  },
+  gradientFill: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    borderRadius: radius.md,
   },
 });
