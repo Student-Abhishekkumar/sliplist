@@ -135,28 +135,32 @@ export function SwipeRow({
           <Animated.View
             style={[styles.bgHalf, styles.bgRightAction, styles.bgActionLeft, { opacity: rightActionOpacity }]}
           >
-            <View style={styles.iconCircle}>
-              <Ionicons name={rightIcon} size={22} color={colors.success} />
-            </View>
-            {rightLabel ? (
-              <View style={styles.actionLabelPill}>
-                <Text style={styles.actionLabel}>{rightLabel}</Text>
+            <View style={styles.bgActionContent}>
+              <View style={styles.iconCircle}>
+                <Ionicons name={rightIcon} size={22} color={colors.success} />
               </View>
-            ) : null}
+              {rightLabel ? (
+                <View style={styles.actionLabelPill}>
+                  <Text style={styles.actionLabel}>{rightLabel}</Text>
+                </View>
+              ) : null}
+            </View>
           </Animated.View>
         ) : null}
         {onSwipeLeft ? (
           <Animated.View
             style={[styles.bgHalf, styles.bgLeftAction, styles.bgActionRight, { opacity: leftActionOpacity }]}
           >
-            <View style={styles.iconCircle}>
-              <Ionicons name={leftIcon} size={20} color={colors.danger} />
-            </View>
-            {leftLabel ? (
-              <View style={styles.actionLabelPill}>
-                <Text style={styles.actionLabel}>{leftLabel}</Text>
+            <View style={styles.bgActionContent}>
+              <View style={styles.iconCircle}>
+                <Ionicons name={leftIcon} size={20} color={colors.danger} />
               </View>
-            ) : null}
+              {leftLabel ? (
+                <View style={styles.actionLabelPill}>
+                  <Text style={styles.actionLabel}>{leftLabel}</Text>
+                </View>
+              ) : null}
+            </View>
           </Animated.View>
         ) : null}
       </View>
@@ -194,13 +198,17 @@ const styles = StyleSheet.create({
   bgActionLeft: {
     alignItems: 'flex-start',
     justifyContent: 'center',
-    paddingLeft: spacing.sm + 2,
-    gap: spacing.xs,
+    paddingLeft: spacing.sm,
   },
   bgActionRight: {
     alignItems: 'flex-end',
     justifyContent: 'center',
-    paddingRight: spacing.sm + 2,
+    paddingRight: spacing.sm,
+  },
+  bgActionContent: {
+    width: 68,
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: spacing.xs,
   },
   iconCircle: {

@@ -529,8 +529,8 @@ function ShoppingItemCard({
         />
       </View>
 
-      <View style={styles.itemFooter}>
-        {showParticipants ? (
+      {showParticipants ? (
+        <View style={styles.itemFooter}>
           <Pressable
             onPress={canEditPeople ? onPressParticipants : undefined}
             disabled={!canEditPeople || disabled}
@@ -554,24 +554,8 @@ function ShoppingItemCard({
               </View>
             ) : null}
           </Pressable>
-        ) : null}
-        <Pressable
-          onPress={onDelete}
-          disabled={disabled}
-          accessibilityRole="button"
-          accessibilityLabel={t('shopping.deleteItem', { name: item.name })}
-          accessibilityState={{ disabled }}
-          hitSlop={4}
-          style={({ pressed }) => [
-            styles.deleteButton,
-            pressed && !disabled && styles.deleteButtonPressed,
-            disabled && styles.disabled,
-          ]}
-        >
-          <Ionicons name="trash-outline" size={17} color={colors.danger} />
-          <Text style={styles.deleteButtonLabel}>{t('shopping.deleteAction')}</Text>
-        </Pressable>
-      </View>
+        </View>
+      ) : null}
     </Card>
     </SwipeRow>
   );
@@ -1521,28 +1505,6 @@ const styles = StyleSheet.create({
   },
   editPeopleLabel: {
     color: colors.structure,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  deleteButton: {
-    flexShrink: 0,
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.transparent,
-    backgroundColor: colors.transparent,
-  },
-  deleteButtonPressed: {
-    backgroundColor: colors.dangerMuted,
-    opacity: states.pressedOpacity,
-  },
-  deleteButtonLabel: {
-    color: colors.danger,
     fontSize: 13,
     fontWeight: '700',
   },
