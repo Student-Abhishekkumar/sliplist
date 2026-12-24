@@ -15,6 +15,7 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -48,6 +49,8 @@ export function TripListScreen({ navigation }: Props) {
   const saving = useTripStore((state) => state.saving);
   const error = useTripStore((state) => state.error);
   const loadTrips = useTripStore((state) => state.loadTrips);
+  const history = useTripStore((state) => state.history);
+  const loadHistory = useTripStore((state) => state.loadHistory);
   const createMarketSlip = useTripStore((state) => state.createMarketSlip);
   const clearError = useTripStore((state) => state.clearError);
   const [creating, setCreating] = useState(false);
@@ -56,6 +59,8 @@ export function TripListScreen({ navigation }: Props) {
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [updateProgress, setUpdateProgress] = useState<number | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
+  const [segment, setSegment] = useState<'open' | 'completed'>('open');
+  const [query, setQuery] = useState('');
   const updateCheckedRef = useRef(false);
   const fabProgress = useSharedValue(0);
   const header = useCollapsibleHeader();
@@ -63,7 +68,8 @@ export function TripListScreen({ navigation }: Props) {
   useFocusEffect(
     useCallback(() => {
       void loadTrips();
-    }, [loadTrips]),
+      void loadHistory('');
+    }, [loadTrips, loadHistory]),
   );
 
   // Silent in-app update check once per launch: the banner below downloads
@@ -166,6 +172,32 @@ export function TripListScreen({ navigation }: Props) {
     [trips],
   );
 
+  const weekBars = useMemo(() => {
+    const counts: number[] = [];
+    const all = [...trips, ...history];
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const day = new Date();
+      day.setDate(day.getDate() - offset);
+      const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(
+        day.getDate(),
+      ).padStart(2, '0')}`;
+      counts.push(all.filter((trip) => trip.date === iso).length);
+    }
+    const max = Math.max(1, ...counts);
+    return counts.map((count) => 6 + (count / max) * 20);
+  }, [trips, history]);
+
+  const displayTrips = useMemo(() => {
+    const base = segment === 'open' ? trips : history;
+    const q = query.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (trip) =>
+        trip.title.toLowerCase().includes(q) ||
+        trip.peopleNames.some((name) => name.toLowerCase().includes(q)),
+    );
+  }, [segment, trips, history, query]);
+
   const listHeader = (
     <View style={styles.headerBlock}>
       <View style={styles.hero}>
@@ -178,9 +210,18 @@ export function TripListScreen({ navigation }: Props) {
         />
         <View pointerEvents="none" style={styles.heroOrbLarge} />
         <View pointerEvents="none" style={styles.heroOrbSmall} />
-        <Text style={styles.heroEyebrow}>{t('app.name')}</Text>
-        <Text style={styles.heroTitle}>{t('trips.heroTitle')}</Text>
-        <Text style={styles.heroSubtitle}>{t('app.tagline')}</Text>
+        <View style={styles.heroTopRow}>
+          <View style={styles.heroTopText}>
+            <Text style={styles.heroEyebrow}>{t('app.name')}</Text>
+            <Text style={styles.heroTitle}>{t('trips.heroTitle')}</Text>
+            <Text style={styles.heroSubtitle}>{t('app.tagline')}</Text>
+          </View>
+          <View style={styles.weekBars}>
+            {weekBars.map((height, index) => (
+              <View key={index} style={[styles.weekBar, { height }]} />
+            ))}
+          </View>
+        </View>
         <View style={styles.heroStats}>
           <View style={styles.heroStat}>
             <Text style={styles.heroStatValue}>{stats.active}</Text>
@@ -201,6 +242,54 @@ export function TripListScreen({ navigation }: Props) {
             </Text>
           </View>
         </View>
+      </View>
+
+      <View style={styles.segWrap}>
+        <Pressable
+          onPress={() => setSegment('open')}
+          accessibilityRole="button"
+          accessibilityLabel={t('trips.statusOpen')}
+          accessibilityState={{ selected: segment === 'open' }}
+          style={[styles.segOpt, segment === 'open' && styles.segOptOn]}
+        >
+          <Text style={[styles.segText, segment === 'open' && styles.segTextOn]}>
+            {`${t('trips.statusOpen')} · ${trips.length}`}
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setSegment('completed')}
+          accessibilityRole="button"
+          accessibilityLabel={t('trips.statusCompleted')}
+          accessibilityState={{ selected: segment === 'completed' }}
+          style={[styles.segOpt, segment === 'completed' && styles.segOptOn]}
+        >
+          <Text style={[styles.segText, segment === 'completed' && styles.segTextOn]}>
+            {`${t('trips.statusCompleted')} · ${history.length}`}
+          </Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.searchBar}>
+        <Ionicons name="search" size={18} color={colors.accent} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('history.searchPlaceholder')}
+          placeholderTextColor={colors.textMuted}
+          style={styles.searchInput}
+          returnKeyType="search"
+          accessibilityLabel={t('history.searchLabel')}
+        />
+        {query ? (
+          <Pressable
+            onPress={() => setQuery('')}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.cancel')}
+          >
+            <Ionicons name="close-circle" size={20} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
       </View>
 
       {availableRelease && !updateDismissed ? (
@@ -252,11 +341,13 @@ export function TripListScreen({ navigation }: Props) {
 
       {/* Paste / Scan now live in the "+" FAB menu (bottom-right). */}
 
-      {trips.length > 0 ? (
+      {displayTrips.length > 0 ? (
         <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>{t('trips.sectionTitle')}</Text>
+          <Text style={styles.sectionTitle}>
+            {segment === 'open' ? t('trips.sectionTitle') : t('history.title')}
+          </Text>
           <View style={styles.sectionCount}>
-            <Text style={styles.sectionCountText}>{trips.length}</Text>
+            <Text style={styles.sectionCountText}>{displayTrips.length}</Text>
           </View>
         </View>
       ) : null}
@@ -293,7 +384,7 @@ export function TripListScreen({ navigation }: Props) {
         <FlatList
           style={styles.listFlex}
           key={`trips-${numColumns}`}
-          data={trips}
+          data={displayTrips}
           keyExtractor={(item) => item.id}
           numColumns={numColumns}
           columnWrapperStyle={numColumns > 1 ? styles.gridRow : undefined}
@@ -473,6 +564,79 @@ const styles = StyleSheet.create({
   headerBlock: {
     gap: spacing.md,
     marginBottom: spacing.md,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  heroTopText: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xs,
+  },
+  weekBars: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 5,
+    paddingBottom: 2,
+  },
+  weekBar: {
+    width: 10,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+  },
+  segWrap: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(255, 253, 248, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.85)',
+    borderRadius: radius.pill,
+    padding: 3,
+    ...shadows.card,
+  },
+  segOpt: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.sm,
+    borderRadius: radius.pill,
+  },
+  segOptOn: {
+    backgroundColor: colors.accent,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  segText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.textMuted,
+  },
+  segTextOn: {
+    color: colors.onAccent,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    height: 48,
+    backgroundColor: 'rgba(255, 253, 248, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.85)',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+    ...shadows.card,
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    color: colors.textPrimary,
+    fontSize: 14.5,
+    fontWeight: '500',
   },
   hero: {
     borderRadius: radius.xl,

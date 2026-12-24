@@ -143,6 +143,8 @@ export function GlassTabBar({ state, navigation }: BottomTabBarProps) {
         { paddingBottom: Math.max(insets.bottom, spacing.sm) },
       ]}
     >
+      <View pointerEvents="none" style={styles.stripBlobLeft} />
+      <View pointerEvents="none" style={styles.stripBlobRight} />
       <GestureDetector gesture={panGesture}>
         <GlassSurface
           intensity={62}
@@ -199,7 +201,25 @@ const styles = StyleSheet.create({
   wrap: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    backgroundColor: colors.background,
+    backgroundColor: 'transparent',
+  },
+  stripBlobLeft: {
+    position: 'absolute',
+    left: -40,
+    bottom: -70,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: 'rgba(255, 176, 58, 0.45)',
+  },
+  stripBlobRight: {
+    position: 'absolute',
+    right: -50,
+    bottom: -80,
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: 'rgba(244, 63, 94, 0.38)',
   },
   pill: {
     borderRadius: 999,

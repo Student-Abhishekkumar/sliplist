@@ -1161,9 +1161,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   addBox: {
-    backgroundColor: colors.surface,
+    backgroundColor: 'rgba(255, 253, 248, 0.72)',
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: 'rgba(255, 255, 255, 0.85)',
     borderRadius: radius.lg,
     ...shadows.card,
   },

@@ -112,17 +112,21 @@ export function TripCard({ trip, onPress, showStatus = false }: TripCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: 'rgba(255, 253, 248, 0.85)',
+    backgroundColor: 'rgba(255, 253, 248, 0.62)',
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: 'rgba(255, 255, 255, 0.85)',
     padding: spacing.lg,
     paddingLeft: spacing.xl + spacing.xs,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     overflow: 'hidden',
-    ...shadows.card,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.14,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
   },
   accentBar: {
     position: 'absolute',
