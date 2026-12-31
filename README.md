@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img alt="229 Jest tests passing" src="https://img.shields.io/badge/jest-229_passing-2EA043?style=flat-square" />
+  <img alt="235 Jest tests passing" src="https://img.shields.io/badge/jest-235_passing-2EA043?style=flat-square" />
   <img alt="TypeScript strict mode" src="https://img.shields.io/badge/typescript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" />
   <img alt="Expo SDK 58" src="https://img.shields.io/badge/expo-SDK_58-000020?style=flat-square&logo=expo&logoColor=white" />
   <img alt="Anime-pop UI" src="https://img.shields.io/badge/UI-anime_pop-FF3D7F?style=flat-square" />
@@ -178,7 +178,7 @@ npx expo run:ios
 
 | Check | Result |
 |:---|:---|
-| Jest suite | **17 suites, 229 tests passed** |
+| Jest suite | **17 suites, 235 tests passed** |
 | TypeScript strict typecheck | **Passed** |
 | Expo Doctor | **20/20 checks passed** |
 | Android production bundle export | **Passed** |

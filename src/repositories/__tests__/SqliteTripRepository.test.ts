@@ -374,6 +374,89 @@ describe('SqliteTripRepository — shopping mode and extras', () => {
     );
   });
 
+  it('changes a group unit and keeps scaled shared shares in sync', async () => {
+    const { trip, rahul, sugar } = await seedThreeWithSugar();
+
+    await repo.updateGroupQuantity(sugar.id, 3000, 'g');
+    const data = await repo.getShoppingData(trip.id);
+    expect(data?.items).toHaveLength(1);
+    expect(data?.items[0]).toMatchObject({
+      id: sugar.id,
+      unit: 'g',
+      totalQtyMilli: 3000,
+    });
+    expect(data?.items[0]?.participants.map((p) => p.qtyMilli)).toEqual([1000, 1500, 500]);
+
+    // Every request row carries the new unit too.
+    const detail = await repo.getTripDetail(trip.id);
+    const units = detail?.people.flatMap((person) => person.items.map((item) => item.unit));
+    expect(units).toEqual(['g', 'g', 'g']);
+
+    // A single-person line can switch from piece to kg.
+    await repo.addItem(rahul.id, { name: 'Aster', qtyMilli: 1000, unit: 'piece' });
+    const aster = (await repo.getShoppingData(trip.id))?.items.find((item) => item.name === 'Aster');
+    if (!aster) throw new Error('Expected an Aster line');
+    await repo.updateGroupQuantity(aster.id, 2500, 'kg');
+    const relabeled = (await repo.getShoppingData(trip.id))?.items.find((item) => item.id === aster.id);
+    expect(relabeled).toMatchObject({ unit: 'kg', totalQtyMilli: 2500 });
+
+    await expect(repo.updateGroupQuantity(aster.id, 1000, 'box' as never)).rejects.toThrow(
+      'Choose a valid unit.',
+    );
+    await expect(repo.updateGroupQuantity(aster.id, 0, 'kg')).rejects.toThrow(
+      'Quantity must be greater than zero.',
+    );
+  });
+
+  it('merges into an existing same-name group when changing to its unit', async () => {
+    const { trip, rahul, priya } = await seedTrip();
+    await repo.addItem(rahul.id, { name: 'Sugar', qtyMilli: 2000, unit: 'kg' });
+    await repo.addItem(priya.id, { name: 'Sugar', qtyMilli: 1000, unit: 'g' });
+
+    const before = await repo.getShoppingData(trip.id);
+    const kgGroup = before?.items.find((item) => item.unit === 'kg');
+    const gGroup = before?.items.find((item) => item.unit === 'g');
+    if (!kgGroup || !gGroup) throw new Error('Expected two Sugar groups');
+    await repo.updateGroupPrice(kgGroup.id, 10000);
+    await repo.setGroupBought(kgGroup.id, true);
+
+    // Relabel Priya's 1 g line to 3 kg: it joins Rahul's priced kg line.
+    await repo.updateGroupQuantity(gGroup.id, 3000, 'kg');
+    const after = await repo.getShoppingData(trip.id);
+    expect(after?.items).toHaveLength(1);
+    expect(after?.items[0]).toMatchObject({
+      id: kgGroup.id,
+      name: 'Sugar',
+      unit: 'kg',
+      totalQtyMilli: 5000,
+      pricePaise: 10000,
+      bought: true,
+    });
+    expect(after?.items[0]?.participants.map((p) => [p.personName, p.qtyMilli])).toEqual([
+      ['Rahul', 2000],
+      ['Priya', 3000],
+    ]);
+    expect(await mockDb.getAllAsync('SELECT * FROM purchase_groups')).toHaveLength(1);
+    expect(
+      await mockDb.getAllAsync('SELECT * FROM items WHERE group_id = ? AND unit = ?', gGroup.id, 'kg'),
+    ).toHaveLength(0);
+
+    // Merging a priced source into an unpriced target adopts the price.
+    await repo.addItem(rahul.id, { name: 'Milk', qtyMilli: 2000, unit: 'L' });
+    await repo.addItem(priya.id, { name: 'Milk', qtyMilli: 500, unit: 'ml' });
+    const milk = await repo.getShoppingData(trip.id);
+    const litreGroup = milk?.items.find((item) => item.name === 'Milk' && item.unit === 'L');
+    const mlGroup = milk?.items.find((item) => item.name === 'Milk' && item.unit === 'ml');
+    if (!litreGroup || !mlGroup) throw new Error('Expected two Milk groups');
+    await repo.updateGroupPrice(mlGroup.id, 4500);
+
+    await repo.updateGroupQuantity(mlGroup.id, 1000, 'L');
+    const merged = await repo.getShoppingData(trip.id);
+    const milkAfter = merged?.items.filter((item) => item.name === 'Milk');
+    expect(milkAfter).toHaveLength(1);
+    expect(milkAfter?.[0]).toMatchObject({ unit: 'L', pricePaise: 4500, totalQtyMilli: 3000 });
+  });
+
   it('scales group quantities exactly, with a 1-milli floor per row', () => {
     expect(scaleGroupQuantities([1000], 5000)).toEqual([5000]);
     expect(scaleGroupQuantities([2000, 3000, 1000], 3000)).toEqual([1000, 1500, 500]);

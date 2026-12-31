@@ -192,11 +192,13 @@ export interface TripRepository {
   getShoppingData(tripId: string): Promise<ShoppingData | null>;
   updateGroupPrice(groupId: string, pricePaise: number): Promise<void>;
   /**
-   * Set a shopping line's TOTAL quantity (qty_milli). When the line is shared
-   * by several people (or has several request rows), each row's quantity is
-   * scaled proportionally so the rows still sum exactly to the new total.
+   * Set a shopping line's TOTAL quantity (qty_milli) and optionally its unit.
+   * When the line is shared by several people (or has several request rows),
+   * each row's quantity is scaled proportionally so the rows still sum exactly
+   * to the new total. Changing the unit moves the group and its rows into the
+   * existing same-name/unit group when one already exists in the trip.
    */
-  updateGroupQuantity(groupId: string, qtyMilli: number): Promise<void>;
+  updateGroupQuantity(groupId: string, qtyMilli: number, unit?: Unit): Promise<void>;
   setGroupBought(groupId: string, bought: boolean): Promise<void>;
   /** Delete a shopping line and every person's request row inside it. */
   deleteGroup(groupId: string): Promise<void>;

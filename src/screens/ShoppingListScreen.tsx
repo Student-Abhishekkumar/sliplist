@@ -17,6 +17,7 @@ import { Badge } from '../components/Badge';
 import { BottomDock } from '../components/BottomDock';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { Chip } from '../components/Chip';
 import { CollapsibleHeader, useCollapsibleHeader } from '../components/CollapsibleHeader';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorBanner } from '../components/ErrorBanner';
@@ -40,7 +41,13 @@ import { formatDisplayDate, titleIncludesDate } from '../utils/date';
 import { logWarning } from '../utils/errors';
 import { formatPaise, paiseToInput, parseRupeesToPaise } from '../utils/money';
 import { parsePastedList, type ParsedPasteList } from '../utils/pasteParser';
-import { formatQtyMilli, formatQtyWithUnit, parseQtyToMilli } from '../utils/quantity';
+import {
+  formatQtyMilli,
+  formatQtyWithUnit,
+  parseQtyToMilli,
+  UNITS,
+  type Unit,
+} from '../utils/quantity';
 import { cleanName } from '../utils/text';
 
 type Props = NativeStackScreenProps<TripsStackParamList, 'ShoppingList'>;
@@ -588,6 +595,7 @@ export function ShoppingListScreen({ navigation, route }: Props) {
 
   const [priceItemId, setPriceItemId] = useState<string | null>(null);
   const [qtyItemId, setQtyItemId] = useState<string | null>(null);
+  const [qtyUnit, setQtyUnit] = useState<Unit>('piece');
   const [participantsItemId, setParticipantsItemId] = useState<string | null>(null);
   const [newItemName, setNewItemName] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
@@ -650,14 +658,20 @@ export function ShoppingListScreen({ navigation, route }: Props) {
     setPriceItemId(null);
   };
 
+  const openQtyModal = (item: ShoppingItem) => {
+    setQtyUnit(item.unit);
+    setQtyItemId(item.id);
+  };
+
   const handleQtySubmit = async (value: string) => {
     const item = qtyItem;
+    const unit = qtyUnit;
     setQtyItemId(null);
     if (!item) return;
     const milli = parseQtyToMilli(value);
     if (milli === null) return;
     // milli === 0 reaches the repository, whose error banner says why not.
-    const ok = await updateGroupQuantity(tripId, item.id, milli);
+    const ok = await updateGroupQuantity(tripId, item.id, milli, unit);
     if (ok) {
       showActionNotice({
         tone: 'success',
@@ -1053,7 +1067,7 @@ export function ShoppingListScreen({ navigation, route }: Props) {
               onToggle={() => void toggleBought(tripId, item.id, !item.bought)}
               onPriceCommit={(pricePaise) => updatePrice(tripId, item.id, pricePaise)}
               onOpenPriceKeypad={() => setPriceItemId(item.id)}
-              onEditQty={() => setQtyItemId(item.id)}
+              onEditQty={() => openQtyModal(item)}
               onEditItem={
                 singleItem
                   ? () =>
@@ -1133,9 +1147,25 @@ export function ShoppingListScreen({ navigation, route }: Props) {
         title={t('itemForm.qtyTitle')}
         hint={t('itemForm.qtyHint')}
         initialValue={qtyItem ? formatQtyMilli(qtyItem.totalQtyMilli) : ''}
-        suffix={qtyItem?.unit}
+        suffix={qtyUnit}
         allowDecimal
         maxDecimals={3}
+        topContent={
+          <View>
+            <Text style={styles.qtyUnitLabel}>{t('itemForm.unitLabel')}</Text>
+            <View style={styles.qtyUnitRow}>
+              {UNITS.map((unit) => (
+                <Chip
+                  key={unit}
+                  label={unit}
+                  compact
+                  selected={unit === qtyUnit}
+                  onPress={() => setQtyUnit(unit)}
+                />
+              ))}
+            </View>
+          </View>
+        }
         previewText={
           qtyItem && qtyItem.participants.length > 1 ? t('shopping.qtySharedHint') : null
         }
@@ -1292,6 +1322,16 @@ const styles = StyleSheet.create({
     color: colors.structure,
     fontSize: 13,
     fontWeight: '700',
+  },
+  qtyUnitLabel: {
+    ...textStyles.label,
+    marginBottom: spacing.xs,
+  },
+  qtyUnitRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
   },
   actionNotice: {
     flexDirection: 'row',

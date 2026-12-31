@@ -9,6 +9,7 @@ import {
   type UpdateExtraInput,
 } from '../repositories';
 import { getErrorMessage } from '../utils/errors';
+import type { Unit } from '../utils/quantity';
 
 export interface ShoppingStoreState {
   data: ShoppingData | null;
@@ -21,7 +22,12 @@ export interface ShoppingStoreState {
   loadShopping: (tripId: string) => Promise<void>;
 
   updatePrice: (tripId: string, groupId: string, pricePaise: number) => Promise<boolean>;
-  updateGroupQuantity: (tripId: string, groupId: string, qtyMilli: number) => Promise<boolean>;
+  updateGroupQuantity: (
+    tripId: string,
+    groupId: string,
+    qtyMilli: number,
+    unit?: Unit,
+  ) => Promise<boolean>;
   toggleBought: (tripId: string, groupId: string, bought: boolean) => Promise<boolean>;
   deleteGroup: (tripId: string, groupId: string) => Promise<boolean>;
   setParticipants: (tripId: string, groupId: string, personIds: string[]) => Promise<boolean>;
@@ -123,10 +129,10 @@ export const useShoppingStore = create<ShoppingStoreState>()((set) => {
         'Could not save the price.',
       ),
 
-    updateGroupQuantity: (tripId, groupId, qtyMilli) =>
+    updateGroupQuantity: (tripId, groupId, qtyMilli, unit) =>
       mutate(
         tripId,
-        () => tripRepository.updateGroupQuantity(groupId, qtyMilli),
+        () => tripRepository.updateGroupQuantity(groupId, qtyMilli, unit),
         'Could not save the quantity.',
       ),
 

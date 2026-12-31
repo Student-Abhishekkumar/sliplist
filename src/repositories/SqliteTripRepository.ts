@@ -1270,12 +1270,13 @@ export class SqliteTripRepository implements TripRepository {
     );
   }
 
-  async updateGroupQuantity(groupId: string, qtyMilli: number): Promise<void> {
+  async updateGroupQuantity(groupId: string, qtyMilli: number, unit?: Unit): Promise<void> {
     const nextTotal = validateQty(qtyMilli);
+    if (unit !== undefined && !isUnit(unit)) throw new Error('Choose a valid unit.');
     const db = await getDatabase();
     await db.withExclusiveTransactionAsync(async (txn) => {
-      const group = await txn.getFirstAsync<{ id: string }>(
-        'SELECT id FROM purchase_groups WHERE id = ?',
+      const group = await txn.getFirstAsync<GroupRow>(
+        'SELECT * FROM purchase_groups WHERE id = ?',
         groupId,
       );
       if (!group) throw new Error('That item could not be found.');
@@ -1286,24 +1287,80 @@ export class SqliteTripRepository implements TripRepository {
       );
       if (rows.length === 0) throw new Error('That item could not be found.');
 
+      const nextUnit = unit === undefined ? toUnit(group.unit) : unit;
+      const unitChanged = nextUnit !== group.unit;
+      const now = new Date().toISOString();
       const scaled = scaleGroupQuantities(
         rows.map((row) => row.qty_milli),
         nextTotal,
       );
-      for (let index = 0; index < rows.length; index += 1) {
-        const row = rows[index] as ItemRow;
-        const nextQty = scaled[index] ?? 0;
-        if (nextQty <= 0) {
-          await txn.runAsync('DELETE FROM items WHERE id = ?', row.id);
-        } else if (nextQty !== row.qty_milli) {
-          await txn.runAsync('UPDATE items SET qty_milli = ? WHERE id = ?', nextQty, row.id);
+
+      if (unitChanged) {
+        // Auto-merge rule (same as updateItem): if the trip already has a
+        // line with this name + new unit, move every row into it and drop
+        // the old group; otherwise just relabel the group and its rows.
+        const target = await txn.getFirstAsync<GroupRow>(
+          `SELECT * FROM purchase_groups
+           WHERE trip_id = ? AND name_key = ? AND unit = ? AND id != ?
+           ORDER BY rowid ASC LIMIT 1`,
+          group.trip_id,
+          group.name_key,
+          nextUnit,
+          groupId,
+        );
+        const targetId = target?.id ?? groupId;
+
+        if (target) {
+          const nextPrice = target.price_paise === 0 ? group.price_paise : target.price_paise;
+          const nextBought = target.bought || group.bought;
+          await txn.runAsync(
+            'UPDATE purchase_groups SET price_paise = ?, bought = ?, updated_at = ? WHERE id = ?',
+            nextPrice,
+            nextBought,
+            now,
+            target.id,
+          );
+        } else {
+          await txn.runAsync(
+            'UPDATE purchase_groups SET unit = ?, updated_at = ? WHERE id = ?',
+            nextUnit,
+            now,
+            groupId,
+          );
         }
+
+        for (let index = 0; index < rows.length; index += 1) {
+          const row = rows[index] as ItemRow;
+          const nextQty = scaled[index] ?? 0;
+          if (nextQty <= 0) {
+            await txn.runAsync('DELETE FROM items WHERE id = ?', row.id);
+          } else {
+            await txn.runAsync(
+              'UPDATE items SET group_id = ?, qty_milli = ?, unit = ? WHERE id = ?',
+              targetId,
+              nextQty,
+              nextUnit,
+              row.id,
+            );
+          }
+        }
+        if (target) await cleanupGroupIfEmpty(txn, groupId);
+      } else {
+        for (let index = 0; index < rows.length; index += 1) {
+          const row = rows[index] as ItemRow;
+          const nextQty = scaled[index] ?? 0;
+          if (nextQty <= 0) {
+            await txn.runAsync('DELETE FROM items WHERE id = ?', row.id);
+          } else if (nextQty !== row.qty_milli) {
+            await txn.runAsync('UPDATE items SET qty_milli = ? WHERE id = ?', nextQty, row.id);
+          }
+        }
+        await txn.runAsync(
+          'UPDATE purchase_groups SET updated_at = ? WHERE id = ?',
+          now,
+          groupId,
+        );
       }
-      await txn.runAsync(
-        'UPDATE purchase_groups SET updated_at = ? WHERE id = ?',
-        new Date().toISOString(),
-        groupId,
-      );
     });
   }
 

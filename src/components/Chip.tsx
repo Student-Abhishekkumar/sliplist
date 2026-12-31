@@ -10,10 +10,19 @@ interface ChipProps {
   onPress: () => void;
   icon?: IoniconName;
   disabled?: boolean;
+  /** Tighter padding/height for dense pickers such as the quantity sheet. */
+  compact?: boolean;
 }
 
 /** Large 48dp pill used for unit selection and quick filters. */
-export function Chip({ label, selected = false, onPress, icon, disabled = false }: ChipProps) {
+export function Chip({
+  label,
+  selected = false,
+  onPress,
+  icon,
+  disabled = false,
+  compact = false,
+}: ChipProps) {
   const [focused, setFocused] = useState(false);
   const contentColor = selected ? colors.onAccent : colors.textPrimary;
 
@@ -28,6 +37,7 @@ export function Chip({ label, selected = false, onPress, icon, disabled = false 
       accessibilityLabel={label}
       style={({ pressed }) => [
         styles.base,
+        compact && styles.compact,
         selected && styles.selected,
         pressed && !disabled && (selected ? styles.selectedPressed : styles.pressed),
         focused && !disabled && styles.focused,
@@ -35,7 +45,9 @@ export function Chip({ label, selected = false, onPress, icon, disabled = false 
       ]}
     >
       {icon ? <Ionicons name={icon} size={16} color={contentColor} /> : null}
-      <Text style={[styles.label, selected && styles.labelSelected]}>{label}</Text>
+      <Text style={[styles.label, compact && styles.labelCompact, selected && styles.labelSelected]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -54,6 +66,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs + 2,
+  },
+  compact: {
+    minHeight: 40,
+    paddingHorizontal: spacing.sm,
   },
   selected: {
     backgroundColor: colors.accent,
@@ -83,6 +99,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     textAlign: 'center',
+  },
+  labelCompact: {
+    fontSize: 13,
   },
   labelSelected: {
     color: colors.onAccent,
